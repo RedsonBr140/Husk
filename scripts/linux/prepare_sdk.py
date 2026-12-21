@@ -23,9 +23,7 @@ for src in sdk.rglob("arm64e-apple-ios.swiftinterface"):
 print(f"{made} interfaces for arm64, {macros} @State macros removed")
 
 uikit = (sdk / "System/Library/Frameworks/UIKit.framework/UIKit.tbd").read_text(encoding="utf-8")
-moved = sorted(set(re.findall(r"'\$ld\$previous\$/usr/lib/swift/libswiftUIKit\.dylib\$[^$]*\$2\$12\.2\$17\.0\$([^']+)\
-    sys.exit("no Swift interfaces found in the SDK")
-", uikit)))
+moved = sorted(set(re.findall(r"'\$ld\$previous\$/usr/lib/swift/libswiftUIKit\.dylib\$[^$]*\$2\$12\.2\$17\.0\$([^']+)\$'", uikit)))
 overlay = sdk / "usr/lib/swift/libswiftUIKit.tbd"
 text = overlay.read_text(encoding="utf-8")
 if moved and "\nexports:" not in text:
