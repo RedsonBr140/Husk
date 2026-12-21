@@ -15,9 +15,18 @@ import UniformTypeIdentifiers
 /// rediscovered feature by feature.
 @MainActor
 enum HuskTop {
-    static func present(_ controller: UIViewController, animated: Bool = true) {
+    static func present(_ controller: UIViewController, animated: Bool = true, tries: Int = 12) {
         guard let presenter = self.controller() else {
             HuskLog.log("ui", "nothing to present \(type(of: controller)) from")
+            return
+        }
+        // Something still leaving the screen: UIKit refuses a second presentation until it has gone.
+        if presenter.presentedViewController != nil || presenter.isBeingDismissed || presenter.isBeingPresented {
+            guard tries > 0 else {
+                HuskLog.log("ui", "gave up presenting \(type(of: controller)): \(type(of: presenter)) stayed busy")
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { present(controller, animated: animated, tries: tries - 1) }
             return
         }
         HuskLog.log("ui", "presenting \(type(of: controller)) from \(type(of: presenter))")

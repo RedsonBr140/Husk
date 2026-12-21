@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// APKs handed to Husk from another app: the share sheet's "Husk" (or "Copy to Husk"), or "Open in Husk" from Files.
@@ -13,7 +14,45 @@ final class IncomingFiles: ObservableObject {
     static let shared = IncomingFiles()
 
     /// Files waiting for the person to say where they go.
-    @Published var waiting: [URL] = []
+    @Published var waiting: [URL] = [] {
+        didSet { waiting.isEmpty ? hideChooser() : showChooser() }
+    }
+
+    /// The "where does it go?" question, on screen while files are waiting.
+    ///
+    /// Presented from UIKit, from whatever is in front (HuskTop), rather than as a SwiftUI sheet: a sheet asked for
+    /// while another popup is still leaving -- the import page, the file picker -- is dropped without a word, and the
+    /// file is then taken in with nothing asking where it goes.
+    private var chooser: UIViewController?
+    private let chooserDelegate = ChooserDelegate()
+
+    private func showChooser() {
+        guard chooser == nil else { return }
+        let host = UIHostingController(rootView: IncomingChooser().tint(AppTheme.shared.accentColor))
+        if let sheet = host.sheetPresentationController {
+            sheet.detents = [.medium()]
+            sheet.prefersGrabberVisible = true
+        }
+        host.presentationController?.delegate = chooserDelegate
+        chooser = host
+        HuskTop.present(host)
+    }
+
+    private func hideChooser() {
+        guard let shown = chooser else { return }
+        chooser = nil
+        if shown.presentingViewController != nil { shown.dismiss(animated: true) }
+    }
+
+    /// Swiped away: the same as Cancel.
+    private final class ChooserDelegate: NSObject, UIAdaptivePresentationControllerDelegate {
+        func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+            Task { @MainActor in
+                IncomingFiles.shared.chooser = nil
+                IncomingFiles.shared.discard()
+            }
+        }
+    }
     /// Files meant for Android, held until Android is up to take them.
     @Published private(set) var forAndroid: [URL] = []
 
