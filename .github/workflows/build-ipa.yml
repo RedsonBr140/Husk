@@ -1,6 +1,6 @@
 # Builds Husk.ipa from this branch's app and translation layer, for testing on a phone.
 #
-# QEMU, ANGLE, MoltenVK, the PS4 layer and the Java runtime come from the published release (scripts/stage_prebuilt.sh, which
+# QEMU, ANGLE, MoltenVK, the PS4 layer, libcore and Android's system files come from the published release (scripts/stage_prebuilt.sh, which
 # refuses when their sources have changed since); everything else is compiled here. The IPA is signed ad hoc, for SideStore or
 # AltStore to sign again as it installs.
 name: Build IPA
@@ -41,7 +41,12 @@ jobs:
           brew install xcodegen qemu
           rustup target add aarch64-apple-ios
 
-      - name: Prebuilt parts from the release
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Prebuilt parts from the release, and the Java framework
         run: bash scripts/stage_prebuilt.sh
 
       - name: On-device pairing (Rust)
