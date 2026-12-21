@@ -1,0 +1,71 @@
+# Builds Husk.ipa from this branch's app and translation layer, for testing on a phone.
+#
+# QEMU, ANGLE, MoltenVK, the PS4 layer, libcore and Android's system files come from the published release (scripts/stage_prebuilt.sh, which
+# refuses when their sources have changed since); everything else is compiled here. The IPA is signed ad hoc, for SideStore or
+# AltStore to sign again as it installs.
+name: Build IPA
+
+on:
+  push:
+    branches: [main, "fix/**", "feat/**", "ci/**"]
+    paths-ignore: ["**.md", "docs/**", "altsource.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Path resolver
+        run: bash tests/translation-layer/run_font_paths.sh
+
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0      # stage_prebuilt.sh compares with the release's commit
+
+      - name: Host tools
+        run: |
+          xcodebuild -version
+          brew install xcodegen qemu
+          rustup target add aarch64-apple-ios
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Prebuilt parts from the release, and the Java framework
+        run: bash scripts/stage_prebuilt.sh
+
+      - name: On-device pairing (Rust)
+        run: bash scripts/build_rppairing_ios.sh
+
+      - name: App and IPA
+        run: bash scripts/package_ipa.sh "$PWD/build/Husk.ipa"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Husk-${{ github.sha }}
+          path: build/Husk.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-log
+          path: /tmp/husk_ipa/build.log
+          if-no-files-found: ignore
