@@ -87,7 +87,7 @@ fi
 
 echo "==> linking"
 FW=(); for f in AudioToolbox CoreText CoreGraphics ImageIO WebKit VideoToolbox CoreMedia CoreVideo Accelerate Security; do FW+=(-framework "$f"); done
-"$SWIFT_BIN/clang" -target "$TARGET" -isysroot "$IOS_SDK" --ld-path="$LD64" -fobjc-arc -o "$W/Husk" "$W"/obj/*.o "$W"/swift/*.o \
+"$SWIFT_BIN/clang" -target "$TARGET" -isysroot "$IOS_SDK" -fuse-ld=lld --ld-path="$LD64" -fobjc-arc -o "$W/Husk" "$W"/obj/*.o "$W"/swift/*.o \
     -L"$IOS_SDK/usr/lib/swift" -L"$IOS_SDK/System/Cryptexes/OS/usr/lib/swift" -F"$IOS_SDK/System/Cryptexes/OS/System/Library/Frameworks" \
     "$W/cargo/aarch64-apple-ios/release/libhusk_rppairing.a" \
     "$APP/Frameworks/libqemu-aarch64-softmmu.dylib" "$APP/Frameworks/libFilePickerFix.dylib" \
