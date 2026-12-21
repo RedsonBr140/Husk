@@ -79,7 +79,7 @@ wait "$JAVA_PID" || { echo java >> "$W/log/failed"; tail -30 "$W/log/java.log"; 
 wait "$RUST_PID" || { echo rust >> "$W/log/failed"; tail -30 "$W/log/rust.log"; }
 if [ -s "$W/log/failed" ]; then
     echo "==> did not compile:"; cat "$W/log/failed"
-    grep -hE "^[^ ]*: ?error:|^error:" "$W"/log/*.txt | awk '!seen[$0]++' | head -60
+    grep -ahE "^(/|<|error)[^|]*error:" "$W"/log/*.txt | awk '!seen[$0]++' | head -60
     exit 1
 fi
 
