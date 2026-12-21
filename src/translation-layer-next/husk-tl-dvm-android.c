@@ -21,7 +21,6 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
-#include <dirent.h>
 #include <unistd.h>
 
 #include "husk-tl-bionic.h"
@@ -267,45 +266,6 @@ NAT(N_assetFd)
 }
 NAT(N_assetLength) { (void)self; const tl_zip_entry *e = asset_find(tl_jni_string(a[0].l), NULL); *ret = J(e ? (int64_t)e->usize : -1); return true; }
 NAT(N_dataDir) { (void)self; (void)a; *ret = L(jstr(A.data)); return true; }
-/* Shared Storage in a Java app's phone storage. Java apps are given their own copy of it by its real path, which the /sdcard
- * mapping never sees: a file manager listed it and found nothing of Shared Storage. So each thing at the top of Shared Storage
- * the app has nothing of its own by that name is linked in, afresh at each launch (the container's path changes when Husk is
- * installed again, which leaves the old links pointing nowhere). The app's own folder stays what it is (writable, its Android
- * folder there). */
-static void link_shared_storage(const char *ext)
-{
-    const char *tl_shared_storage(void);
-    const char *shared = tl_shared_storage();
-    if (!shared || !shared[0]) return;
-    char p[1024], t[1024];
-    DIR *d = opendir(ext);
-    if (d) {
-        struct dirent *e;
-        while ((e = readdir(d))) {
-            snprintf(p, sizeof(p), "%s/%s", ext, e->d_name);
-            ssize_t n = readlink(p, t, sizeof(t) - 1);
-            if (n <= 0) continue;
-            t[n] = 0;
-            if (strstr(t, "/Documents/Shared Storage/")) unlink(p);
-        }
-        closedir(d);
-    }
-    d = opendir(shared);
-    if (!d) return;
-    struct dirent *e;
-    int linked = 0;
-    while ((e = readdir(d))) {
-        if (e->d_name[0] == '.' || !strcmp(e->d_name, "Android")) continue;
-        snprintf(p, sizeof(p), "%s/%s", ext, e->d_name);
-        struct stat st;
-        if (lstat(p, &st) == 0) continue;
-        snprintf(t, sizeof(t), "%s/%s", shared, e->d_name);
-        if (symlink(t, p) == 0) linked++;
-    }
-    closedir(d);
-    if (linked) tl_log_line("javaapp: %d things from Shared Storage linked into the app's storage", linked);
-}
-
 NAT(N_externalDir) { (void)self; (void)a; *ret = L(jstr(A.ext)); return true; }
 NAT(N_packageName) { (void)self; (void)a; *ret = L(jstr(A.pkg)); return true; }
 NAT(N_screenWidth) { (void)self; (void)a; *ret = I(A.cfg.width); return true; }
@@ -1265,7 +1225,7 @@ bool tl_javaapp_start(const tl_javaapp_config *cfg)
     snprintf(A.fwres, sizeof(A.fwres), "%s", cfg->framework_res ? cfg->framework_res : "");
     for (int i = 0; i < 4; i++) A.insets[i] = cfg->insets[i];
     mkdir(A.data, 0755); mkdir(A.ext, 0755);
-    link_shared_storage(A.ext);
+    { void tl_shared_storage_adopt(const char *); tl_shared_storage_adopt(A.ext); }
     if (!tl_javaapp_manifest(cfg->apk_path, A.pkg, sizeof(A.pkg), A.activity, sizeof(A.activity), A.application, sizeof(A.application))) {
         /* a feature split can declare the launcher (Chromium's: the "chrome" split has the Main alias) */
         const char *tl_ld_queued_split(int i);

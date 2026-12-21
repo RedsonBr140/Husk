@@ -154,9 +154,59 @@ int tl_synth_open(const char *path)
     return s ? synth_file(s) : -1;
 }
 
-static char g_shared_storage[1024];
-const char *tl_shared_storage(void) { return g_shared_storage; }
-void tl_set_shared_storage(const char *dir) { snprintf(g_shared_storage, sizeof(g_shared_storage), "%s", dir ? dir : ""); }
+static char g_shared_storage[1024], g_shared_canon[1024];
+static bool g_own_is_shared;   /* the app's own storage, by its real path, is Shared Storage (a Java app's, once adopted) */
+void tl_set_shared_storage(const char *dir)
+{
+    snprintf(g_shared_storage, sizeof(g_shared_storage), "%s", dir ? dir : "");
+    g_shared_canon[0] = 0;
+    if (!g_shared_storage[0]) return;
+    /* An Android folder at its top, as a phone's storage has (what is in its data and obb is each app's own) */
+    char p[1100];
+    snprintf(p, sizeof(p), "%s/Android", g_shared_storage); mkdir(p, 0755);
+    snprintf(p, sizeof(p), "%s/Android/data", g_shared_storage); mkdir(p, 0755);
+    snprintf(p, sizeof(p), "%s/Android/obb", g_shared_storage); mkdir(p, 0755);
+    if (!realpath(g_shared_storage, g_shared_canon)) g_shared_canon[0] = 0;
+}
+
+/* Puts what an app kept in its own copy of shared storage (<data>/sdcard) into Shared Storage, where it now is, once: everything
+ * but its Android folder, which stays the app's own. A name Shared Storage already has gets " (2)", " (3)"... so nothing is lost
+ * or hidden. Links an earlier build made there to Shared Storage are taken out. */
+void tl_shared_storage_adopt(const char *own)
+{
+    if (!g_shared_storage[0] || !own) return;
+    g_own_is_shared = true;
+    DIR *d = opendir(own);
+    if (!d) return;
+    struct dirent *e;
+    char from[1100], to[1200], t[1100];
+    int moved = 0;
+    while ((e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || !strcmp(e->d_name, "Android")) continue;
+        snprintf(from, sizeof(from), "%s/%s", own, e->d_name);
+        ssize_t n = readlink(from, t, sizeof(t) - 1);
+        if (n > 0) { t[n] = 0; if (strstr(t, "/Documents/Shared Storage/")) { unlink(from); continue; } }
+        struct stat st;
+        snprintf(to, sizeof(to), "%s/%s", g_shared_storage, e->d_name);
+        for (int i = 2; lstat(to, &st) == 0 && i < 100; i++) snprintf(to, sizeof(to), "%s/%s (%d)", g_shared_storage, e->d_name, i);
+        if (rename(from, to) == 0) moved++;
+        else tl_log_line("storage: could not move %s into Shared Storage: %s", e->d_name, strerror(errno));
+    }
+    closedir(d);
+    if (moved) tl_log_line("storage: moved %d things from the app's own storage into Shared Storage", moved);
+}
+
+/* A path in Shared Storage the app reached by its own storage's name, given back by that name (realpath, getcwd): an app that
+ * checks where its storage really is (getCanonicalPath) finds it where it was told it is. */
+static void own_name_for_shared(char *s, size_t n)
+{
+    size_t cl = strlen(g_shared_canon);
+    if (!g_own_is_shared || !cl || !s || strncmp(s, g_shared_canon, cl) || (s[cl] && s[cl] != '/')) return;
+    char dd[1024], out[2200];
+    if (!realpath(tl_data_dir(), dd)) return;
+    snprintf(out, sizeof(out), "%s/sdcard%s", dd, s + cl);
+    if (strlen(out) < n) memcpy(s, out, strlen(out) + 1);
+}
 
 /* The trusted root certificates (one PEM file per certificate, named by subject hash), where Android keeps them: TLS libraries that
  * read them from there (Dart's, in Flutter apps) find the copy the app carries. */
@@ -171,6 +221,20 @@ void tl_set_system_fonts_dir(const char *dir) { snprintf(g_sysfonts, sizeof(g_sy
  * does not have is looked for here too, and fonts.xml already names them. */
 static char g_extrafonts[1024];
 void tl_set_extra_fonts_dir(const char *dir) { snprintf(g_extrafonts, sizeof(g_extrafonts), "%s", dir ? dir : ""); }
+
+/* The app's own copy of shared storage named by its real path (<data>/sdcard), as Java apps are given it by
+ * Environment.getExternalStorageDirectory(): what follows it, or NULL for another path. */
+static const char *own_sdcard_rest(const char *p)
+{
+    const char *dd = tl_data_dir();
+    if (!dd || !g_data_dir[0]) return NULL;
+    /* iOS names the app's container both /var/mobile/... and /private/var/mobile/...: either is it */
+    if (!strncmp(p, "/private/var/", 13) && !strncmp(dd, "/var/", 5)) p += 8;
+    else if (!strncmp(p, "/var/", 5) && !strncmp(dd, "/private/var/", 13)) dd += 8;
+    size_t dl = strlen(dd);
+    if (strncmp(p, dd, dl) || strncmp(p + dl, "/sdcard", 7) || (p[dl + 7] && p[dl + 7] != '/')) return NULL;
+    return p + dl + 7;
+}
 
 const char *tl_path_resolve(const char *path, char *buf, size_t n)
 {
@@ -278,6 +342,13 @@ const char *tl_path_resolve(const char *path, char *buf, size_t n)
     if (!strncmp(path, "/data/user/0/", 13)) {
         const char *rest = strchr(path + 13, '/');
         snprintf(buf, n, "%s%s", tl_data_dir(), rest ? rest : "");
+        return buf;
+    }
+    /* The same storage named by its real path, as Java apps are given it: it is Shared Storage, both ways (what the app makes
+     * there shows in Files, and what is put there from Files the app sees), except the app's own Android/data and Android/obb */
+    const char *own_rest = g_shared_storage[0] && g_own_is_shared ? own_sdcard_rest(path) : NULL;
+    if (own_rest && strncmp(own_rest, "/Android/data", 13) && strncmp(own_rest, "/Android/obb", 12)) {
+        snprintf(buf, n, "%s%s", g_shared_storage, own_rest);
         return buf;
     }
     if (!strncmp(path, "/sdcard", 7) || !strncmp(path, "/storage/emulated/0", 19)) {
@@ -793,8 +864,25 @@ static long b_readlink(const char *p, char *buf, size_t n)
     }
     char b[1024]; TL_ERRNO_BEGIN(); long r = readlink(tl_path_resolve(p, b, sizeof(b)), buf, n); TL_ERRNO_END(); return r;
 }
-static char *b_realpath(const char *p, char *out) { char b[1024]; TL_ERRNO_BEGIN(); char *r = realpath(tl_path_resolve(p, b, sizeof(b)), out); TL_ERRNO_END(); return r; }
-static char *b_getcwd(char *buf, size_t n) { TL_ERRNO_BEGIN(); char *r = getcwd(buf, n); TL_ERRNO_END(); return r; }
+static char *b_realpath(const char *p, char *out)
+{
+    char b[1024], r[PATH_MAX];
+    TL_ERRNO_BEGIN();
+    char *ok = realpath(tl_path_resolve(p, b, sizeof(b)), r);
+    TL_ERRNO_END();
+    if (!ok) return NULL;
+    own_name_for_shared(r, sizeof(r));
+    if (out) { snprintf(out, PATH_MAX, "%s", r); return out; }
+    return strdup(r);
+}
+static char *b_getcwd(char *buf, size_t n)
+{
+    TL_ERRNO_BEGIN();
+    char *r = getcwd(buf, n);
+    TL_ERRNO_END();
+    if (r) own_name_for_shared(r, buf ? n : strlen(r) + 1);
+    return r;
+}
 static char *b___getcwd_chk(char *buf, size_t n, size_t bl) { (void)bl; return b_getcwd(buf, n); }
 static int b_utimes(const char *p, const struct timeval tv[2]) { char b[1024]; TL_ERRNO_BEGIN(); int r = utimes(tl_path_resolve(p, b, sizeof(b)), tv); TL_ERRNO_END(); return r; }
 static int b_utime(const char *p, const struct utimbuf *t) { char b[1024]; TL_ERRNO_BEGIN(); int r = utime(tl_path_resolve(p, b, sizeof(b)), t); TL_ERRNO_END(); return r; }
