@@ -95,6 +95,8 @@ struct TLAppSettings: Codable, Equatable {
     var geode = false
     /// Java apps that draw in their own window (Ren'Py games): each frame is shown before the next is drawn.
     var frameSync = false
+    /// The storage prefix the app is in (StoragePrefixes): what it sees as its phone's storage. None is the first, Shared Storage.
+    var prefix: String? = nil
 
     init() {}
 
@@ -113,6 +115,7 @@ struct TLAppSettings: Codable, Equatable {
         geode = try c.decodeIfPresent(Bool.self, forKey: .geode) ?? false
         frameSync = try c.decodeIfPresent(Bool.self, forKey: .frameSync) ?? false
         window = try c.decodeIfPresent(WindowMode.self, forKey: .window) ?? .auto
+        prefix = try c.decodeIfPresent(String.self, forKey: .prefix)
     }
 
     private static func url(_ id: String) -> URL {
@@ -264,6 +267,24 @@ struct TLAppSettingsView: View {
             }
 
             Section {
+                NavigationLink {
+                    PrefixPage(current: settings.prefix ?? StoragePrefixes.defaultName) { name in
+                        settings.prefix = name == StoragePrefixes.defaultName ? nil : name
+                    }
+                } label: {
+                    LabeledContent("Prefix", value: settings.prefix ?? StoragePrefixes.defaultName)
+                }
+                .disabled(inUse)
+            } header: {
+                Text("Storage")
+            } footer: {
+                Text(inUse ? "The game is loaded in this session. Close Husk completely and open it again to change its prefix."
+                           : "What \(app.label) sees as its phone's storage, and shares with the other apps in the same prefix. Each "
+                   + "prefix is a folder in Files (Husk's folder: Shared Storage, or the one in Prefixes), and what is changed on "
+                   + "either side shows on the other. What the app keeps for itself (its Android/data) is not in it.")
+            }
+
+            Section {
                 Button { AppClip.generate(for: app) } label: {
                     Label("Generate App Clip", systemImage: "apps.iphone.badge.plus")
                 }
@@ -344,5 +365,21 @@ struct TLAppSettingsView: View {
             }
             return bytes == 0 ? "nothing" : ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
         }.value
+    }
+}
+
+/// The prefixes, to put an app in another one.
+private struct PrefixPage: View {
+    let current: String
+    let onPick: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            PrefixPicker(onPick: { onPick($0); dismiss() }, current: current)
+                .padding(16)
+        }
+        .navigationTitle("Prefix")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

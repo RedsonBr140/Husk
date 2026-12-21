@@ -261,7 +261,7 @@ final class IncomingFiles: ObservableObject {
     }
 
     /// Run on the iPhone itself.
-    func sendToTranslationLayer() {
+    func sendToTranslationLayer(prefix: String? = nil) {
         let urls = waiting
         waiting = []
         guard !urls.isEmpty else {
@@ -270,7 +270,7 @@ final class IncomingFiles: ObservableObject {
         }
         // Moved, not copied: the copy here is Husk's own, and a game can be gigabytes.
         HuskLog.log("ui", "choice: translation layer for \(urls.map(\.lastPathComponent)) -> \(TranslationLayer.root.path)")
-        TranslationLayerStore.shared.add(urls, move: true)
+        TranslationLayerStore.shared.add(urls, move: true, prefix: prefix)
     }
 
     /// Installed into Android -- now if it is up, otherwise as soon as it is.
@@ -315,6 +315,8 @@ struct IncomingChooser: View {
     @ObservedObject private var incoming = IncomingFiles.shared
     @ObservedObject private var host = AndroidHost.shared
     @ObservedObject private var guest = GuestImage.shared
+    /// Translation Layer was picked: now the prefix it goes in.
+    @State private var choosingPrefix = false
 
     private var title: String {
         guard let first = incoming.waiting.first else { return "" }
@@ -328,13 +330,25 @@ struct IncomingChooser: View {
                 Text(title).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
             }
 
-            choice(icon: "bolt.fill", title: "Translation Layer",
-                   detail: "Runs the game directly on your iPhone, without starting Android. Best for games.") {
-                incoming.sendToTranslationLayer()
-            }
-            choice(icon: "apps.iphone", title: "Android",
-                   detail: androidDetail) {
-                incoming.sendToAndroid()
+            if choosingPrefix {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Prefix").font(.headline)
+                    Text("The phone storage it sees, shared with the other apps in the same prefix. Each is a folder in Files.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ScrollView {
+                    PrefixPicker(onPick: { incoming.sendToTranslationLayer(prefix: $0) })
+                }
+            } else {
+                choice(icon: "bolt.fill", title: "Translation Layer",
+                       detail: "Runs the game directly on your iPhone, without starting Android. Best for games.") {
+                    choosingPrefix = true
+                }
+                choice(icon: "apps.iphone", title: "Android",
+                       detail: androidDetail) {
+                    incoming.sendToAndroid()
+                }
             }
 
             Button("Cancel", role: .cancel) { incoming.discard() }

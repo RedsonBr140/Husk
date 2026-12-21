@@ -286,7 +286,11 @@ final class TLUnityUIView: UIView, UIKeyInput {
         for extra in extraApks.prefix(15) { husk_native_add_package(extra) }
         // Android's shared storage, one folder for every game: a game that keeps its data in a folder of its own on /sdcard finds it
         // in Husk's "Shared Storage", which can be filled from Files or Finder.
-        husk_native_set_shared_storage(TranslationLayer.sharedStorage.path)
+        // Its prefix's (StoragePrefixes): Shared Storage unless it was put in another.
+        let prefixURL = StoragePrefixes.url(of: ((dataDir as NSString).deletingLastPathComponent as NSString).lastPathComponent)
+        try? FileManager.default.createDirectory(at: prefixURL, withIntermediateDirectories: true)
+        HuskLog.log("tl", "storage: \(prefixURL.lastPathComponent)")
+        husk_native_set_shared_storage(prefixURL.path)
         // The CA certificates and system fonts Android keeps under /system, as the app carries them.
         if let sys = Bundle.main.resourcePath.map({ $0 + "/android-system" }), FileManager.default.fileExists(atPath: sys) {
             husk_native_set_system_files(sys + "/cacerts", sys)

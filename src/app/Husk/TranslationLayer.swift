@@ -277,7 +277,8 @@ final class TranslationLayerStore: ObservableObject {
         return after.subtracting(before).first
     }
 
-    func add(_ urls: [URL], move: Bool = false) {
+    /// `prefix`: the storage prefix the new app goes in (StoragePrefixes); none is the first.
+    func add(_ urls: [URL], move: Bool = false, prefix: String? = nil) {
         guard !urls.isEmpty else {
             HuskLog.log("tl", "add: nothing to add")
             return
@@ -292,8 +293,18 @@ final class TranslationLayerStore: ObservableObject {
             + "writable=\(FileManager.default.isWritableFile(atPath: root.path)))")
         busy = urls.count == 1 ? "Adding \(urls[0].lastPathComponent)…"
                                : "Adding \(urls.count) APKs…"
+        let before = Set((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [])
         Task.detached(priority: .userInitiated) {
             let failure = Self.ingest(urls, move: move)
+            if failure == nil, let prefix, prefix != StoragePrefixes.defaultName {
+                let added = Set((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []).subtracting(before)
+                for id in added {
+                    var settings = TLAppSettings.load(id)
+                    settings.prefix = prefix
+                    settings.save(id)
+                    HuskLog.log("tl", "add: \(id) is in the prefix \(prefix)")
+                }
+            }
             let folders = ((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [])
                 .filter { FileManager.default.fileExists(atPath:
                     root.appendingPathComponent($0).appendingPathComponent("report.json").path) }
