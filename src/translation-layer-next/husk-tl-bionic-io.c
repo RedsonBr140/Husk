@@ -155,6 +155,7 @@ int tl_synth_open(const char *path)
 }
 
 static char g_shared_storage[1024];
+const char *tl_shared_storage(void) { return g_shared_storage; }
 void tl_set_shared_storage(const char *dir) { snprintf(g_shared_storage, sizeof(g_shared_storage), "%s", dir ? dir : ""); }
 
 /* The trusted root certificates (one PEM file per certificate, named by subject hash), where Android keeps them: TLS libraries that
@@ -170,20 +171,6 @@ void tl_set_system_fonts_dir(const char *dir) { snprintf(g_sysfonts, sizeof(g_sy
  * does not have is looked for here too, and fonts.xml already names them. */
 static char g_extrafonts[1024];
 void tl_set_extra_fonts_dir(const char *dir) { snprintf(g_extrafonts, sizeof(g_extrafonts), "%s", dir ? dir : ""); }
-
-/* The app's own copy of shared storage named by its real path (<data>/sdcard), as Java apps are given it by
- * Environment.getExternalStorageDirectory(): what follows it, or NULL for another path. */
-static const char *own_sdcard_rest(const char *p)
-{
-    const char *dd = tl_data_dir();
-    if (!dd || !g_data_dir[0]) return NULL;
-    /* iOS names the app's container both /var/mobile/... and /private/var/mobile/...: either is it */
-    if (!strncmp(p, "/private/var/", 13) && !strncmp(dd, "/var/", 5)) p += 8;
-    else if (!strncmp(p, "/var/", 5) && !strncmp(dd, "/private/var/", 13)) dd += 8;
-    size_t dl = strlen(dd);
-    if (strncmp(p, dd, dl) || strncmp(p + dl, "/sdcard", 7) || (p[dl + 7] && p[dl + 7] != '/')) return NULL;
-    return p + dl + 7;
-}
 
 const char *tl_path_resolve(const char *path, char *buf, size_t n)
 {
@@ -291,15 +278,6 @@ const char *tl_path_resolve(const char *path, char *buf, size_t n)
     if (!strncmp(path, "/data/user/0/", 13)) {
         const char *rest = strchr(path + 13, '/');
         snprintf(buf, n, "%s%s", tl_data_dir(), rest ? rest : "");
-        return buf;
-    }
-    /* The same storage named by its real path: Java apps are given that one (a file manager listed it and found nothing of
-     * Shared Storage). Only what Shared Storage holds changes: what the app keeps there itself is still found first. */
-    const char *own_rest = g_shared_storage[0] ? own_sdcard_rest(path) : NULL;
-    if (own_rest && strncmp(own_rest, "/Android/data", 13) && strncmp(own_rest, "/Android/obb", 12)) {
-        struct stat st;
-        if (own_rest[0] && own_rest[1] && stat(path, &st) == 0) return path;
-        snprintf(buf, n, "%s%s", g_shared_storage, own_rest);
         return buf;
     }
     if (!strncmp(path, "/sdcard", 7) || !strncmp(path, "/storage/emulated/0", 19)) {
