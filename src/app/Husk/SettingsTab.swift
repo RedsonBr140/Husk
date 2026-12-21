@@ -11,120 +11,165 @@ struct SettingsTab: View {
     @AppStorage(CompatibilityStore.askKey) private var askCompat = true
     @AppStorage(Springboard.WallpaperKind.key) private var wallpaper = Springboard.WallpaperKind.classic
     @AppStorage(Theme.Appearance.key) private var appearance = Theme.Appearance.system
+    @AppStorage(Springboard.key) private var homeScreen = Springboard.onByDefault
     @ObservedObject private var account = Account.shared
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Button { Router.shared.showProfile = true } label: { accountCard }
-                        .foregroundStyle(.primary)
-                } footer: {
-                    if !account.signedIn {
-                        Text("A Husk account keeps your profile, playtime and achievements, here and on itslevii.dev.")
+            if homeScreen { homeScreenPage } else { tabsPage }
+        }
+    }
+
+    /// Settings under the tabs.
+    private var tabsPage: some View {
+        HuskPageList {
+            accountSection
+            jitSection
+            Section("General") {
+                row(DiscoverView(), "sparkle.magnifyingglass", .mint, "Discover", "Find apps in F-Droid and other repositories")
+                row(LibrarySettings(), "square.grid.2x2.fill", .blue, "Library", "Your apps and their icons")
+                row(PerformanceSettings(), "speedometer", .orange, "Performance", "Renderer, sound")
+                row(AppearanceSettings(), "paintbrush.fill", .pink, "Appearance", "Light or dark, accent colour, app icon")
+                row(FontSettings(), "textformat", .indigo, "Fonts", "Chinese, Japanese and Korean text")
+                row(FAQTab(), "questionmark.circle.fill", .teal, "Help", "Answers to common problems")
+                row(AboutSettings(), "info.circle.fill", .gray, "About Husk", "Version \(Bundle.main.version) · \(Bundle.main.commit)")
+            }
+            windowsSection
+            compatibilitySection
+            emulatorSection
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Settings")
+    }
+
+    /// Settings opened from the home screen, which has no Library tab: installing an app and the apps' pages are here too.
+    private var homeScreenPage: some View {
+        List {
+            accountSection
+
+            Section {
+                Button { Router.shared.showImport = true } label: {
+                    rowLabel("tray.and.arrow.down.fill", .blue, "Install an app", "Import an APK from Files")
+                }
+                .foregroundStyle(.primary)
+                row(LibrarySettings(), "square.grid.2x2.fill", .blue, "Library", "Your apps and their icons")
+                row(InstalledAppsSettings(), "square.stack.3d.up.fill", .indigo, "Apps", "Everything installed, and its page")
+                row(DiscoverView(), "sparkle.magnifyingglass", .mint, "Discover", "Find apps in F-Droid and other repositories")
+            } header: {
+                Text("Apps")
+            } footer: {
+                Text("Install APKs from Files or browse Android app repositories.")
+            }
+
+            Section("Personalisation") {
+                row(WallpaperSettings(), "photo.fill", .cyan, "Wallpaper", detail: wallpaper.title)
+                row(AppearanceSettings(), "paintbrush.fill", .pink, "Appearance", detail: appearance.title)
+            }
+
+            Section("General") {
+                row(PerformanceSettings(), "speedometer", .orange, "Performance", "Renderer, sound")
+                row(FontSettings(), "textformat", .indigo, "Fonts", "Chinese, Japanese and Korean text")
+                row(FAQTab(), "questionmark.circle.fill", .teal, "Help", "Answers to common problems")
+                row(AboutSettings(), "info.circle.fill", .gray, "About Husk", "Version \(Bundle.main.version) · \(Bundle.main.commit)")
+            }
+
+            jitSection
+            windowsSection
+            compatibilitySection
+            emulatorSection
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.large)
+        // Settings > Apps lists the installed apps and opens their pages, and a
+        // page links on to its settings and its report: those links need the
+        // destinations registered in this stack, as the Library's are in its own.
+        .libraryDestinations()
+    }
+
+    private var accountSection: some View {
+        Section {
+            Button { Router.shared.showProfile = true } label: { accountCard }
+                .foregroundStyle(.primary)
+        } footer: {
+            if !account.signedIn {
+                Text("A Husk account keeps your profile, playtime and achievements, here and on itslevii.dev.")
+            }
+        }
+    }
+
+    private var jitSection: some View {
+        Section("JIT") {
+            row(JITSettings(), "bolt.fill", .yellow, "JIT & Sideload", "StikJIT is built in — the recommended way")
+            row(JITLessSettings(), "bolt.slash.fill", .mint, "Play without JIT", "No debugger")
+        }
+    }
+
+    private var windowsSection: some View {
+        Section {
+            Toggle(isOn: $multitask) {
+                Label {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Open Apps in Windows")
+                        Text("Use Husk while an app runs").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
-                }
-
-                Section {
-                    Button { Router.shared.showImport = true } label: {
-                        rowLabel("tray.and.arrow.down.fill", .blue, "Install an app", "Import an APK from Files")
-                    }
-                    .foregroundStyle(.primary)
-                    row(LibrarySettings(), "square.grid.2x2.fill", .blue, "Library", "Your apps and their icons")
-                    row(InstalledAppsSettings(), "square.stack.3d.up.fill", .indigo, "Apps", "Everything installed, and its page")
-                    row(DiscoverView(), "sparkle.magnifyingglass", .mint, "Discover", "Find apps in F-Droid and other repositories")
-                } header: {
-                    Text("Apps")
-                } footer: {
-                    Text("Install APKs from Files or browse Android app repositories.")
-                }
-
-                Section("Personalisation") {
-                    row(WallpaperSettings(), "photo.fill", .cyan, "Wallpaper", detail: wallpaper.title)
-                    row(AppearanceSettings(), "paintbrush.fill", .pink, "Appearance", detail: appearance.title)
-                }
-
-                Section("General") {
-                    row(PerformanceSettings(), "speedometer", .orange, "Performance", "Renderer, sound")
-                    row(FontSettings(), "textformat", .indigo, "Fonts", "Chinese, Japanese and Korean text")
-                    row(FAQTab(), "questionmark.circle.fill", .teal, "Help", "Answers to common problems")
-                    row(AboutSettings(), "info.circle.fill", .gray, "About Husk", "Version \(Bundle.main.version) · \(Bundle.main.commit)")
-                }
-
-                Section("JIT") {
-                    row(JITSettings(), "bolt.fill", .yellow, "JIT & Sideload", "StikJIT is built in — the recommended way")
-                    row(JITLessSettings(), "bolt.slash.fill", .mint, "Play without JIT", "No debugger")
-                }
-
-                Section {
-                    Toggle(isOn: $multitask) {
-                        Label {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("Open Apps in Windows")
-                                Text("Use Husk while an app runs").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                        } icon: {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Color.purple.huskGradient)
-                                .frame(width: 30, height: 30)
-                                .overlay {
-                                    Image(systemName: "macwindow.on.rectangle")
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(.white)
-                                }
+                } icon: {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Color.purple.huskGradient)
+                        .frame(width: 30, height: 30)
+                        .overlay {
+                            Image(systemName: "macwindow.on.rectangle")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(.white)
                         }
-                    }
-                } header: {
-                    Text("Multitasking")
-                } footer: {
-                    Text("Apps and games open in a window you can move, resize and minimise to a dock, like LiveContainer's multitasking. "
-                       + "Each app can override this in its own settings.")
-                }
-
-                Section {
-                    Toggle(isOn: $askCompat) {
-                        Label {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("Ask How Games Ran")
-                                Text("After playing, once per game per update").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                        } icon: {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Color.green.huskGradient)
-                                .frame(width: 30, height: 30)
-                                .overlay {
-                                    Image(systemName: "list.bullet.clipboard")
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(.white)
-                                }
-                        }
-                    }
-                    Link(destination: CompatibilityStore.site) {
-                        Label("Compatibility List", systemImage: "safari")
-                    }
-                } header: {
-                    Text("Compatibility")
-                } footer: {
-                    Text("Game pages and the Store show how each app runs for everyone, from itslevii.dev. Your reports go there "
-                       + "with your device, iOS version, Husk build and JIT method.")
-                }
-
-                Section {
-                    row(AndroidSystemPage(), "apps.iphone", AndroidMark.green, "Android", "Experimental: full Android in an emulator")
-                    row(InputSettings(), "hand.tap.fill", .indigo, "Input", "Screen, touch, keyboard")
-                    row(NetworkSettings(), "globe", .green, "Network", "Internet and saved sessions")
-                    row(SavedMachineSettings(), "externaldrive.fill", .teal, "Saved Machine", "Snapshots and automatic saving")
-                } header: {
-                    Text("Android Emulator")
                 }
             }
-            .listStyle(.insetGrouped)
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.large)
-            // Settings > Apps lists the installed apps and opens their pages, and a
-            // page links on to its settings and its report: those links need the
-            // destinations registered in this stack, as the Library's are in its own.
-            .libraryDestinations()
+        } header: {
+            Text("Multitasking")
+        } footer: {
+            Text("Apps and games open in a window you can move, resize and minimise to a dock, like LiveContainer's multitasking. "
+               + "Each app can override this in its own settings.")
+        }
+    }
+
+    private var compatibilitySection: some View {
+        Section {
+            Toggle(isOn: $askCompat) {
+                Label {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Ask How Games Ran")
+                        Text("After playing, once per game per update").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                } icon: {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Color.green.huskGradient)
+                        .frame(width: 30, height: 30)
+                        .overlay {
+                            Image(systemName: "list.bullet.clipboard")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(.white)
+                        }
+                }
+            }
+            Link(destination: CompatibilityStore.site) {
+                Label("Compatibility List", systemImage: "safari")
+            }
+        } header: {
+            Text("Compatibility")
+        } footer: {
+            Text("Game pages and the Store show how each app runs for everyone, from itslevii.dev. Your reports go there "
+               + "with your device, iOS version, Husk build and JIT method.")
+        }
+    }
+
+    private var emulatorSection: some View {
+        Section {
+            row(AndroidSystemPage(), "apps.iphone", AndroidMark.green, "Android", "Experimental: full Android in an emulator")
+            row(InputSettings(), "hand.tap.fill", .indigo, "Input", "Screen, touch, keyboard")
+            row(NetworkSettings(), "globe", .green, "Network", "Internet and saved sessions")
+            row(SavedMachineSettings(), "externaldrive.fill", .teal, "Saved Machine", "Snapshots and automatic saving")
+        } header: {
+            Text("Android Emulator")
         }
     }
 
@@ -141,6 +186,11 @@ struct SettingsTab: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if !homeScreen {
+                    Text("Husk \(Bundle.main.version) · \(Bundle.main.commit)")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
@@ -1085,8 +1135,8 @@ struct AppearanceSettings: View {
     @State private var appIcon = HuskAppIcon.current
     @AppStorage(Theme.Appearance.key) private var appearance = Theme.Appearance.system
     @AppStorage(Holiday.key) private var holiday = true
-    /// Husk 3.5's home screen, which is what the app opens onto unless this is off.
-    @AppStorage(Springboard.key) private var homeScreen = true
+    /// The home screen Husk opens onto instead of the tabs, when this is on.
+    @AppStorage(Springboard.key) private var homeScreen = Springboard.onByDefault
     @ObservedObject private var theme = AppTheme.shared
     @Environment(\.colorScheme) private var scheme
     @State private var custom: Color = AppTheme.shared.accentColor
@@ -1094,96 +1144,101 @@ struct AppearanceSettings: View {
     private let iconColumns = [GridItem(.adaptive(minimum: 92), spacing: 14)]
 
     var body: some View {
-        Form {
-            Section {
-                Picker("Appearance", selection: $appearance) {
-                    ForEach(Theme.Appearance.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: appearance) { v in
-                    HuskLog.log("ui", "appearance: \(v.rawValue)")
-                }
-                Toggle("Holiday Decorations", isOn: $holiday)
-            } header: {
-                Text("Theme")
-            } footer: {
-                Text("System follows the phone: light by day, dark by night. The guest's own "
-                   + "screen stays dark either way — it is a picture of another phone. "
-                   + "Holiday decorations appear from December to early January.")
-            }
-
-            Section {
-                Toggle("iOS Home Screen", isOn: $homeScreen)
-                    .onChange(of: homeScreen) { on in
-                        HuskLog.log("ui", "home screen: \(on ? "on" : "off")")
-                    }
-            } header: {
-                Text("Home Screen")
-            } footer: {
-                Text("Husk opens onto a home screen of its own: every game and app as an icon, with a dock. "
-                   + "Turn this off to open onto the tabs instead. The tabs stay reachable either way, "
-                   + "from the Husk icon on the home screen.")
-            }
-
-            Section {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 14) {
-                    ForEach(AppTheme.presets) { preset in
-                        Button {
-                            theme.accentColor = preset.color
-                            custom = preset.color
-                        } label: {
-                            swatch(preset.color, selected: preset.color.themeHex == theme.accentColor.themeHex)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(preset.name)
-                    }
-                }
-                .padding(.vertical, 6)
-
-                ColorPicker("Custom Colour", selection: $custom, supportsOpacity: false)
-                    .onChange(of: custom) { theme.accentColor = $0 }
-            } header: {
-                Text("Accent Colour")
-            } footer: {
-                Text("Tints buttons, switches and selected states throughout the app.")
-            }
-
-            Section {
-                LazyVGrid(columns: iconColumns, spacing: 14) {
-                    ForEach(HuskAppIcon.allCases) { icon in
-                        Button {
-                            appIcon = icon
-                            HuskAppIcon.apply(icon)
-                        } label: {
-                            VStack(spacing: 8) {
-                                if let art = icon.preview(dark: scheme == .dark) {
-                                    Image(uiImage: art)
-                                        .resizable().scaledToFit()
-                                        .frame(width: 60, height: 60)
-                                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                            .strokeBorder(appIcon == icon ? Color.accentColor : .clear, lineWidth: 3))
-                                }
-                                Text(icon.title)
-                                    .font(.caption)
-                                    .foregroundStyle(appIcon == icon ? Color.accentColor : .primary)
-                                    .lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.vertical, 6)
-            } header: {
-                Text("App Icon")
-            } footer: {
-                Text("Automatic follows the system appearance — light, dark and tinted. The others pin "
-                   + "one look. iOS shows its own confirmation after a change; that alert cannot be turned off.")
-            }
+        Group {
+            if homeScreen { Form { sections } } else { HuskForm { sections } }
         }
         .navigationTitle("Appearance")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private var sections: some View {
+        Section {
+            Picker("Appearance", selection: $appearance) {
+                ForEach(Theme.Appearance.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: appearance) { v in
+                HuskLog.log("ui", "appearance: \(v.rawValue)")
+            }
+            Toggle("Holiday Decorations", isOn: $holiday)
+        } header: {
+            Text("Theme")
+        } footer: {
+            Text("System follows the phone: light by day, dark by night. The guest's own "
+               + "screen stays dark either way — it is a picture of another phone. "
+               + "Holiday decorations appear from December to early January.")
+        }
+
+        Section {
+            Toggle("iOS Home Screen", isOn: $homeScreen)
+                .onChange(of: homeScreen) { on in
+                    HuskLog.log("ui", "home screen: \(on ? "on" : "off")")
+                    // either way, start from the top of the one just chosen
+                    SpringboardState.returnHome()
+                }
+        } header: {
+            Text("Home Screen (Experimental)")
+        } footer: {
+            Text("Replaces the tabs with a home screen like the iPhone's, with every game and app as an icon. "
+               + "It is unfinished. To go back to the tabs, turn it off here: Settings, then Appearance.")
+        }
+
+        Section {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 14) {
+                ForEach(AppTheme.presets) { preset in
+                    Button {
+                        theme.accentColor = preset.color
+                        custom = preset.color
+                    } label: {
+                        swatch(preset.color, selected: preset.color.themeHex == theme.accentColor.themeHex)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(preset.name)
+                }
+            }
+            .padding(.vertical, 6)
+
+            ColorPicker("Custom Colour", selection: $custom, supportsOpacity: false)
+                .onChange(of: custom) { theme.accentColor = $0 }
+        } header: {
+            Text("Accent Colour")
+        } footer: {
+            Text("Tints buttons, switches and selected states throughout the app.")
+        }
+
+        Section {
+            LazyVGrid(columns: iconColumns, spacing: 14) {
+                ForEach(HuskAppIcon.allCases) { icon in
+                    Button {
+                        appIcon = icon
+                        HuskAppIcon.apply(icon)
+                    } label: {
+                        VStack(spacing: 8) {
+                            if let art = icon.preview(dark: scheme == .dark) {
+                                Image(uiImage: art)
+                                    .resizable().scaledToFit()
+                                    .frame(width: 60, height: 60)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .strokeBorder(appIcon == icon ? Color.accentColor : .clear, lineWidth: 3))
+                            }
+                            Text(icon.title)
+                                .font(.caption)
+                                .foregroundStyle(appIcon == icon ? Color.accentColor : .primary)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 6)
+        } header: {
+            Text("App Icon")
+        } footer: {
+            Text("Automatic follows the system appearance — light, dark and tinted. The others pin "
+               + "one look. iOS shows its own confirmation after a change; that alert cannot be turned off.")
+        }
     }
 
     private func swatch(_ color: Color, selected: Bool) -> some View {

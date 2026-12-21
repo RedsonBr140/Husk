@@ -38,9 +38,9 @@ struct ContentView: View {
     @ObservedObject private var updates = AppUpdates.shared
     @State private var showWhatsNew = false
     @AppStorage(Holiday.key) private var holiday = true
-    /// Husk 3.5 opens onto the home screen instead of onto the tabs. On unless
-    /// someone turned it off in Settings > Appearance.
-    @AppStorage(Springboard.key) private var homeScreen = true
+    /// Open onto the home screen instead of onto the tabs, for whoever turned it
+    /// on in Settings > Appearance.
+    @AppStorage(Springboard.key) private var homeScreen = Springboard.onByDefault
     @ObservedObject private var springboard = SpringboardState.shared
     @State private var needsAccessibleReplica = Self.assistiveNavigationActive
     /// Whether Android's own pill is showing over a guest opened from the home
@@ -90,7 +90,7 @@ struct ContentView: View {
                 Snowfall().ignoresSafeArea()
             }
 
-            // The home screen: what Husk opens onto from 3.5 on.
+            // The home screen: what Husk opens onto when it is turned on.
             //
             // Over the tabs rather than in place of them, for the same reason the
             // guest is over them: nothing underneath is torn down, so an icon is a
@@ -207,6 +207,7 @@ struct ContentView: View {
                     start()
                 }
             }
+            .statusBarHidden(!homeScreen)
         }
         .sheet(isPresented: $showLogs) { LogView() }
         // A game that ended Husk last time: say so, with its report.
@@ -217,6 +218,7 @@ struct ContentView: View {
         // After an update: what it brought, once.
         .fullScreenCover(isPresented: $showWhatsNew) {
             WhatsNewSheet { WhatsNew.markSeen(); showWhatsNew = false }
+                .statusBarHidden(!homeScreen)
         }
         // A newer Husk is on GitHub.
         .alert("Husk \(updates.available?.version ?? "") Is Available", isPresented: Binding(

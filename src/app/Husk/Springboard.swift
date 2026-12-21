@@ -11,10 +11,11 @@ import UIKit
 /// It is Husk's own home screen: the first thing the app shows, with its setup
 /// tools and installed Android apps one tap away.
 ///
-/// On by default, because it is what 3.5 is. The old tab UI is one switch away in
+/// Off by default: it is unfinished, so Husk opens onto the tabs until someone turns it on in
 /// Settings > Appearance.
 enum Springboard {
     static let key = "husk.springboard"
+    static let onByDefault = false
 
     /// How a home screen draws an icon: iOS's own measurements, taken off an
     /// iOS 27 springboard in the simulator rather than remembered -- the icons are
