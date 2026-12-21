@@ -69,12 +69,12 @@ echo "==> Swift"
 mapfile -t SWIFT < <(find src/app/Husk src/app/Shared -name '*.swift' -not -path '*/Resources/*' | sort)
 SWIFT+=(src/app/HuskJITHelper/HuskJITMessages.swift)
 XCC=(); for a in "${INC[@]}"; do [ "$a" = -I ] || XCC+=(-Xcc "-I$HUSK_ROOT/$a"); done
-XCC+=(-Xcc "-fmodule-map-file=$(dirname "$SWIFT_BIN")/lib/swift/shims/module.modulemap")      # not searched for iOS
+SHIMS="$(dirname "$SWIFT_BIN")/lib/swift/shims"      # the compiler does not look here itself for iOS; the interfaces it builds need -I
 SRC=(); for f in "${SWIFT[@]}"; do SRC+=("$HUSK_ROOT/$f"); done
 # no compatibility libraries: they are Xcode's, and only patch the Swift runtimes of iOS 15 and older
 ( cd "$W/swift" && "$SWIFT_BIN/swiftc" -c -wmo -num-threads "$JOBS" -O -swift-version 5 -parse-as-library -module-name Husk \
     -target "$TARGET" -sdk "$IOS_SDK" -module-cache-path "$W/modules" -runtime-compatibility-version none \
-    -import-objc-header "$HUSK_ROOT/src/app/Husk/HuskBridge.h" "${XCC[@]}" "${SRC[@]}" ) > "$W/log/swift.txt" 2>&1 || echo swift >> "$W/log/failed"
+    -import-objc-header "$HUSK_ROOT/src/app/Husk/HuskBridge.h" -I "$SHIMS" -Xcc -isystem -Xcc "$SHIMS" "${XCC[@]}" "${SRC[@]}" ) > "$W/log/swift.txt" 2>&1 || echo swift >> "$W/log/failed"
 
 wait "$JAVA_PID" || { echo java >> "$W/log/failed"; tail -30 "$W/log/java.log"; }
 wait "$RUST_PID" || { echo rust >> "$W/log/failed"; tail -30 "$W/log/rust.log"; }
