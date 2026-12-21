@@ -5,14 +5,15 @@
 #
 # Swift's Linux toolchain has clang and lld, which make iOS binaries, but not Xcode's asset catalog and Metal compilers. The
 # release's compiled icons, shader library, extensions and frameworks are reused, so this refuses when their sources changed.
-# Needs: SWIFT_BIN (a Swift toolchain's usr/bin), IOS_SDK (an iPhoneOS SDK folder), LDID, HUSK_JDK, cargo with the
+# Needs: SWIFT_BIN (a Swift toolchain's usr/bin), IOS_SDK (an iPhoneOS SDK folder), LD64 (an ld64.lld that links for
+# iOS; the toolchain's does not), LDID, HUSK_JDK, cargo with the
 # aarch64-apple-ios target, python3, zip and unzip. The SDK is Apple's and is neither in this repository nor uploaded by CI.
 set -euo pipefail
 
 HUSK_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HUSK_ROOT"
 OUT="${1:-$HUSK_ROOT/build/Husk.ipa}"
-: "${SWIFT_BIN:?}" "${IOS_SDK:?}" "${LDID:?}" "${HUSK_JDK:?}"
+: "${SWIFT_BIN:?}" "${IOS_SDK:?}" "${LDID:?}" "${LD64:?}" "${HUSK_JDK:?}"
 MIN_IOS=15.5
 TARGET=arm64-apple-ios$MIN_IOS
 JOBS="$(nproc)"
@@ -86,7 +87,7 @@ fi
 
 echo "==> linking"
 FW=(); for f in AudioToolbox CoreText CoreGraphics ImageIO WebKit VideoToolbox CoreMedia CoreVideo Accelerate Security; do FW+=(-framework "$f"); done
-"$SWIFT_BIN/clang" -target "$TARGET" -isysroot "$IOS_SDK" -fuse-ld=lld -fobjc-arc -o "$W/Husk" "$W"/obj/*.o "$W"/swift/*.o \
+"$SWIFT_BIN/clang" -target "$TARGET" -isysroot "$IOS_SDK" --ld-path="$LD64" -fobjc-arc -o "$W/Husk" "$W"/obj/*.o "$W"/swift/*.o \
     -L"$IOS_SDK/usr/lib/swift" -L"$IOS_SDK/System/Cryptexes/OS/usr/lib/swift" -F"$IOS_SDK/System/Cryptexes/OS/System/Library/Frameworks" \
     "$W/cargo/aarch64-apple-ios/release/libhusk_rppairing.a" \
     "$APP/Frameworks/libqemu-aarch64-softmmu.dylib" "$APP/Frameworks/libFilePickerFix.dylib" \

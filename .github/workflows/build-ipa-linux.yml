@@ -21,6 +21,9 @@ env:
   SDK_SHA256: 9fc238e579d82ed826750933a087374ded4753c15fa98039d50371d1fe6058e3
   LDID_URL: https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_linux_x86_64
   LDID_SHA256: d7d8c8b06ec913b2778e3e2e0306b5383e83fafe994a3f8acf25f4a525e2a9e9
+  # the lld in Swift's toolchain refuses to link for iOS
+  LLD_URL: https://github.com/xtool-org/darwin-tools-linux-llvm/releases/download/v1.4.0/toolset-x86_64.tar.gz
+  LLD_SHA256: 5abae4e4c74d1d9cef913ac5eb19069a05378fc79036bfc9b8e272d0670574a5
 
 jobs:
   build:
@@ -40,6 +43,8 @@ jobs:
           curl -fsSL -o sdk.zip "$SDK_URL"; echo "$SDK_SHA256  sdk.zip" | sha256sum -c -
           unzip -q sdk.zip -d sdk
           curl -fsSL -o ldid "$LDID_URL"; echo "$LDID_SHA256  ldid" | sha256sum -c -; chmod +x ldid
+          curl -fsSL -o lld.tar.gz "$LLD_URL"; echo "$LLD_SHA256  lld.tar.gz" | sha256sum -c -
+          mkdir lld; tar xzf lld.tar.gz -C lld
           python3 "$GITHUB_WORKSPACE/scripts/linux/prepare_sdk.py" "$T"/sdk/iPhoneOS*.sdk
           rustup target add aarch64-apple-ios
           wait $SW
@@ -47,7 +52,7 @@ jobs:
           (cd swift/usr/lib/swift && rm -r Block CoreFoundation _FoundationCShims _foundation_unicode dispatch os)
           ls swift/usr/bin | grep -E "lld|llvm|clang$|swiftc" | tr '\n' ' '
           swift/usr/bin/swiftc --version
-          { echo "SWIFT_BIN=$T/swift/usr/bin"; echo "IOS_SDK=$(echo "$T"/sdk/iPhoneOS*.sdk)"; echo "LDID=$T/ldid"
+          { echo "SWIFT_BIN=$T/swift/usr/bin"; echo "IOS_SDK=$(echo "$T"/sdk/iPhoneOS*.sdk)"; echo "LDID=$T/ldid"; echo "LD64=$T/lld/bin/ld64.lld"
             echo "HUSK_JDK=$JAVA_HOME_21_X64"; echo "LLVM_AR=$(ls /usr/bin/llvm-ar-* | tail -1)"; } >> "$GITHUB_ENV"
 
       - name: Build
