@@ -43,6 +43,8 @@ jobs:
           python3 "$GITHUB_WORKSPACE/scripts/linux/prepare_sdk.py" "$T"/sdk/iPhoneOS*.sdk
           rustup target add aarch64-apple-ios
           wait $SW
+          # Linux's own C modules, which the compiler would find beside the SDK's of the same names
+          for m in swift/usr/lib/swift/*/module.modulemap; do case "$m" in */shims/*) ;; *) echo "dropping $m"; rm -r "$(dirname "$m")" ;; esac; done
           ls swift/usr/bin | grep -E "lld|llvm|clang$|swiftc" | tr '\n' ' '
           swift/usr/bin/swiftc --version
           { echo "SWIFT_BIN=$T/swift/usr/bin"; echo "IOS_SDK=$(echo "$T"/sdk/iPhoneOS*.sdk)"; echo "LDID=$T/ldid"
