@@ -50,6 +50,14 @@ jobs:
           { echo "SWIFT_BIN=$T/swift/usr/bin"; echo "IOS_SDK=$(echo "$T"/sdk/iPhoneOS*.sdk)"; echo "LDID=$T/ldid"
             echo "HUSK_JDK=$JAVA_HOME_21_X64"; echo "LLVM_AR=$(ls /usr/bin/llvm-ar-* | tail -1)"; } >> "$GITHUB_ENV"
 
+      - name: Probe
+        run: |
+          mkdir -p build/probe; cd build/probe; S="$(dirname "$SWIFT_BIN")/lib/swift/shims"
+          printf 'import SwiftUI\nimport ActivityKit\nimport WebKit\nstruct V: View { @State private var n = 0; var body: some View { Text("\\(n)").onAppear { n += 1 } } }\n' > v.swift
+          try() { local n="$1"; shift; "$SWIFT_BIN/swiftc" -c -O -parse-as-library -module-name V -target arm64-apple-ios15.5 -sdk "$IOS_SDK" -module-cache-path "$PWD/m$n" -runtime-compatibility-version none "$@" v.swift -o v$n.o > $n.txt 2>&1; echo "exit $?" >> $n.txt; }
+          try plain & try map -Xcc "-fmodule-map-file=$S/module.modulemap" & try inc -Xcc "-I$S" & try both -I "$S" -Xcc "-isystem" -Xcc "$S" & wait
+          for n in plain map inc both; do echo "== $n: $(tail -1 $n.txt)"; grep -aE "^(/|<|error)[^|]*error:" $n.txt | head -6; done
+
       - name: Build
         run: bash scripts/build_ipa_linux.sh "$PWD/build/Husk.ipa"
 

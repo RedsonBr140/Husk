@@ -69,6 +69,7 @@ echo "==> Swift"
 mapfile -t SWIFT < <(find src/app/Husk src/app/Shared -name '*.swift' -not -path '*/Resources/*' | sort)
 SWIFT+=(src/app/HuskJITHelper/HuskJITMessages.swift)
 XCC=(); for a in "${INC[@]}"; do [ "$a" = -I ] || XCC+=(-Xcc "-I$HUSK_ROOT/$a"); done
+XCC+=(-Xcc "-fmodule-map-file=$(dirname "$SWIFT_BIN")/lib/swift/shims/module.modulemap")      # not searched for iOS
 SRC=(); for f in "${SWIFT[@]}"; do SRC+=("$HUSK_ROOT/$f"); done
 # no compatibility libraries: they are Xcode's, and only patch the Swift runtimes of iOS 15 and older
 ( cd "$W/swift" && "$SWIFT_BIN/swiftc" -c -wmo -num-threads "$JOBS" -O -swift-version 5 -parse-as-library -module-name Husk \
