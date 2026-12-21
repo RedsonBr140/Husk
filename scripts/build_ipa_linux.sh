@@ -91,7 +91,7 @@ FW=(); for f in AudioToolbox CoreText CoreGraphics ImageIO WebKit VideoToolbox C
     -L"$IOS_SDK/usr/lib/swift" -L"$IOS_SDK/System/Cryptexes/OS/usr/lib/swift" -F"$IOS_SDK/System/Cryptexes/OS/System/Library/Frameworks" \
     "$W/cargo/aarch64-apple-ios/release/libhusk_rppairing.a" \
     "$APP/Frameworks/libqemu-aarch64-softmmu.dylib" "$APP/Frameworks/libFilePickerFix.dylib" \
-    -lz -lresolv -lsqlite3 -lobjc "${FW[@]}" -Wl,-dead_strip -Wl,-rpath,/usr/lib/swift -Wl,-rpath,@executable_path/Frameworks
+    -lswiftUIKit -lz -lresolv -lsqlite3 -lobjc "${FW[@]}" -Wl,-dead_strip -Wl,-rpath,/usr/lib/swift -Wl,-rpath,@executable_path/Frameworks
 
 echo "==> libraries loaded, release (<) against this build (>)"
 libs() { "$SWIFT_BIN/llvm-objdump" --macho --dylibs-used "$1" 2>/dev/null | sed -n 's/^\t\([^ ]*\) .*/\1/p' | sort; }
