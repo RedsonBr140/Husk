@@ -1,10 +1,11 @@
 # Husk.ipa without a Mac: compiles the app's program on Linux and reuses the rest of the published release
-# (scripts/build_ipa_linux.sh). For when no xcode-27 runner is free; build-ipa.yml is the real build.
+# (scripts/build_ipa_linux.sh). Runs for dev and the branches made from it, and for main, which build-ipa.yml also builds on a Mac.
 name: Build IPA (Linux)
 
 on:
   push:
-    branches: ["linux/**"]
+    branches: [main, dev, "fix/**", "feat/**", "ci/**", "linux/**"]
+    paths-ignore: ["**.md", "docs/**", "altsource.json"]
   workflow_dispatch:
 
 permissions:
