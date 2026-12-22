@@ -303,8 +303,8 @@ public final class ViewRoot implements ViewParent {
         }
         if (mFirst) {
             mFirst = false;
-            if (mLp.type != WindowManager.LayoutParams.TYPE_BASE_APPLICATION) {
-                /* a dialog or popup: where it went and what is in it, now and once its opening animation is over (a sheet that never slid in) */
+            if (husk.Debug.ON) {
+                /* debug logging: where each window went and what is in it, now and once an opening animation is over (a sheet that never slid in) */
                 android.util.Log.d("ViewDump", "window " + mView.getClass().getName() + " type=" + mLp.type + " at " + mX + "," + mY + " " + mW + "x" + mH + " lp=" + mLp.width + "x" + mLp.height + " gravity=0x" + Integer.toHexString(mLp.gravity) + " flags=0x" + Integer.toHexString(mLp.flags));
                 dump(mView, 0);
                 mainHandler().postDelayed(() -> { if (!mRemoved) { android.util.Log.d("ViewDump", "---- the same window 1.5 s later"); dump(mView, 0); } }, 1500);

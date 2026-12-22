@@ -33,11 +33,14 @@ public final class Looper {
         for (;;) {
             Message m = me.mQueue.next(main);
             if (m == null) return;
+            if (main && husk.Debug.ON) husk.Debug.mainBusy(m.target, m.callback, m.what);
             try {
                 m.target.dispatchMessage(m);
             } catch (Throwable t) {
                 android.util.Log.e("Looper", "uncaught exception on " + Thread.currentThread().getName(), t);
                 if (main) throw t;
+            } finally {
+                if (main && husk.Debug.ON) husk.Debug.mainIdle();
             }
         }
     }

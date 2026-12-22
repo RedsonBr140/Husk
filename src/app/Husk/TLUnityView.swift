@@ -283,6 +283,7 @@ final class TLUnityUIView: UIView, UIKeyInput {
         // Splits and the asset pack are part of the app, whatever its engine; the game's libraries and data may be in any of
         // them (a Google Play install keeps a Unity game's libraries in one split and its data in an asset pack).
         JITLess.prepareLaunch()
+        DebugMode.apply()
         for extra in extraApks.prefix(15) { husk_native_add_package(extra) }
         // The phone's storage (/sdcard) is the app's root prefix (StoragePrefixes), a folder in Files, and each prefix mounted in it
         // is a folder at its top: a game that keeps its data in a folder of its own there finds it, put in from Files or Finder.

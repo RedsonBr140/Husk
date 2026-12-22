@@ -124,6 +124,7 @@ public final class ContextImpl extends Context {
             s = Services.system(name, this);
             if (s == null) s = byReflection(name);
             if (s != null) sServices.put(name, s);
+            else husk.Debug.missing("system service \"" + name + "\" (getSystemService gave null)");
             return s;
         }
     }

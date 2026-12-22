@@ -9,6 +9,7 @@ import os
 struct SettingsTab: View {
     @AppStorage(AppWindows.defaultKey) private var multitask = false
     @AppStorage(CompatibilityStore.askKey) private var askCompat = true
+    @AppStorage(DebugMode.key) private var debugLogging = DebugMode.defaultOn
     @AppStorage(Springboard.WallpaperKind.key) private var wallpaper = Springboard.WallpaperKind.classic
     @AppStorage(Theme.Appearance.key) private var appearance = Theme.Appearance.system
     @AppStorage(Springboard.key) private var homeScreen = Springboard.onByDefault
@@ -36,6 +37,7 @@ struct SettingsTab: View {
             }
             windowsSection
             compatibilitySection
+            troubleshootingSection
             emulatorSection
         }
         .listStyle(.insetGrouped)
@@ -76,6 +78,7 @@ struct SettingsTab: View {
             jitSection
             windowsSection
             compatibilitySection
+            troubleshootingSection
             emulatorSection
         }
         .listStyle(.insetGrouped)
@@ -159,6 +162,35 @@ struct SettingsTab: View {
         } footer: {
             Text("Game pages and the Store show how each app runs for everyone, from itslevii.dev. Your reports go there "
                + "with your device, iOS version, Husk build and JIT method.")
+        }
+    }
+
+    private var troubleshootingSection: some View {
+        Section {
+            Toggle(isOn: $debugLogging) {
+                Label {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Debug Logging")
+                        Text(DebugMode.defaultOn ? "On by default in this dev build" : "Much longer logs, for reporting a problem")
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                } icon: {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Color.gray.huskGradient)
+                        .frame(width: 30, height: 30)
+                        .overlay {
+                            Image(systemName: "ladybug.fill")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(.white)
+                        }
+                }
+            }
+        } header: {
+            Text("Troubleshooting")
+        } footer: {
+            Text("Android apps log the framework APIs they reach that are not written yet, a main thread that stops answering, "
+               + "services and resources that are not found, each window's views and each touch, and more from the "
+               + "translation layer. Takes effect the next time an app opens.")
         }
     }
 

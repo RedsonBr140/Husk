@@ -101,9 +101,10 @@ echo "==> packaging"
 cp "$W/Husk" "$APP/Husk"; chmod 755 "$APP/Husk"
 cp "$W"/dex/*.dex "$APP/java-runtime/"
 DIRTY=""; git diff --quiet || DIRTY=-dirty
-python3 - src/app/Husk/Info.plist "$APP/Info.plist" "$(git rev-parse --short HEAD)$DIRTY-linux" <<'PY'
+BRANCH="${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD)}"
+python3 - src/app/Husk/Info.plist "$APP/Info.plist" "$(git rev-parse --short HEAD)$DIRTY-linux" "$BRANCH" <<'PY'
 import datetime, plistlib, sys
-src, dst, commit = sys.argv[1:]
+src, dst, commit, branch = sys.argv[1:]
 new, old = plistlib.load(open(src, "rb")), plistlib.load(open(dst, "rb"))
 def fill(v):        # values with build settings in them are the release's, already filled in
     if isinstance(v, str): return "$(" in v
@@ -113,6 +114,7 @@ for k, v in new.items():
     if not fill(v): old[k] = v
     elif k not in old: sys.exit(f"Info.plist: {k} needs Xcode's settings")
 old["HuskBuildCommit"] = commit
+old["HuskBuildBranch"] = branch     # DebugMode: debug logging on by default in builds from any branch but main
 old["HuskBuildDate"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 plistlib.dump(old, open(dst, "wb"), fmt=plistlib.FMT_BINARY)
 PY

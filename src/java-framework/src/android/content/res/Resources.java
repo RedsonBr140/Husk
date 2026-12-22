@@ -285,6 +285,7 @@ public class Resources {
         getValue(id, v, true);
         return loadDrawable(v, id, theme);
     }
+    private String huskSafeName(int id) { try { return getResourceName(id); } catch (RuntimeException e) { return "no name"; } }
     /** A drawable value: a colour, an image file, or a drawable XML file. */
     public Drawable loadDrawable(TypedValue v, int id, Theme theme) {
         if (v.type >= TypedValue.TYPE_FIRST_COLOR_INT && v.type <= TypedValue.TYPE_LAST_COLOR_INT) return new android.graphics.drawable.ColorDrawable(v.data);
@@ -293,7 +294,7 @@ public class Resources {
             // overflowed the stack: Codeword's theme); 20 is the depth the platform's own resolution stops at
             TypedValue r = new TypedValue(), cur = v;
             for (int depth = 0; cur.type == TypedValue.TYPE_ATTRIBUTE && depth < 20; depth++) {
-                if (!theme.resolveAttribute(cur.data, r, true)) return null;
+                if (!theme.resolveAttribute(cur.data, r, true)) { husk.Debug.missing("theme attribute 0x" + Integer.toHexString(cur.data) + " for a drawable (" + huskSafeName(cur.data) + "), so the drawable is null"); return null; }
                 if (r.type == TypedValue.TYPE_ATTRIBUTE && r.data == cur.data) return null;
                 TypedValue next = new TypedValue(); next.setTo(r); cur = next;
             }
