@@ -39,7 +39,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Tools
-        run: sudo apt-get update -q && sudo apt-get install -yq clang lld zlib1g-dev gcc-aarch64-linux-gnu qemu-user
+        run: sudo apt-get update -q && sudo apt-get install -yq clang lld llvm zlib1g-dev gcc-aarch64-linux-gnu qemu-user
       - name: Page planner, APK scanner, device checks under qemu
         run: sh tests/translation-layer/run.sh
       - name: Binder and service manager
