@@ -1,4 +1,5 @@
-# Builds Husk.ipa of main, the stable branch, on a Mac. build-ipa-linux.yml builds main and every other branch on Linux.
+# Builds Husk.ipa of main, the stable branch, on a Mac. build-ipa-linux.yml builds main and every other branch on Linux, and
+# tests.yml runs the tests.
 #
 # QEMU, ANGLE, MoltenVK, the PS4 layer, libcore and Android's system files come from the published release (scripts/stage_prebuilt.sh, which
 # refuses when their sources have changed since); everything else is compiled here. The IPA is signed ad hoc, for SideStore or
@@ -19,14 +20,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  tests:
-    runs-on: xcode-27
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - name: Path resolver
-        run: bash tests/translation-layer/run_font_paths.sh
-
   build:
     runs-on: xcode-27
     timeout-minutes: 60

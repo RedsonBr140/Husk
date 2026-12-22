@@ -1,0 +1,60 @@
+# Tests, on GitHub's own runners so they never wait for an xcode-27 one: the Java framework on a desktop JVM, the translation layer's
+# portable parts on Linux, and the parts that only build for Apple's systems (the path resolver) on a Mac.
+name: Tests
+
+on:
+  push:
+    branches: [main, dev, "fix/**", "feat/**", "ci/**", "linux/**"]
+    paths-ignore: ["**.md", "docs/**", "altsource.json"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java-framework:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Layout, input and system classes
+        run: bash tests/java-framework/run.sh
+
+  translation-layer-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: sudo apt-get update -q && sudo apt-get install -yq clang lld zlib1g-dev gcc-aarch64-linux-gnu qemu-user
+      - name: Page planner, APK scanner, device checks under qemu
+        run: sh tests/translation-layer/run.sh
+      - name: Binder and service manager
+        run: sh tests/translation-layer/run_binder.sh
+
+  translation-layer-mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Path resolver
+        run: sh tests/translation-layer/run_font_paths.sh
+      - name: Storage prefixes
+        run: sh tests/translation-layer/run_storage_prefixes.sh
+      - name: Directory listing, also inside an APK
+        run: sh tests/translation-layer/run_readdir.sh
