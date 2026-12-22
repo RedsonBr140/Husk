@@ -213,6 +213,7 @@ public final class ViewRoot implements ViewParent {
         b.append(v.getClass().getName()).append(' ').append(v.getLeft()).append(',').append(v.getTop()).append(' ').append(v.getWidth()).append('x').append(v.getHeight());
         if (v.getVisibility() != View.VISIBLE) b.append(v.getVisibility() == View.GONE ? " GONE" : " INVISIBLE");
         if (v.getAlpha() != 1f) b.append(" a=").append(v.getAlpha());
+        if (v.getTranslationX() != 0 || v.getTranslationY() != 0) b.append(" t=").append(v.getTranslationX()).append(',').append(v.getTranslationY());
         if (v.getLayerType() != View.LAYER_TYPE_NONE) b.append(" layer=").append(v.getLayerType());
         if (v.getId() != View.NO_ID) b.append(" #").append(Integer.toHexString(v.getId()));
         if (v instanceof android.widget.TextView) {
@@ -302,6 +303,12 @@ public final class ViewRoot implements ViewParent {
         }
         if (mFirst) {
             mFirst = false;
+            if (mLp.type != WindowManager.LayoutParams.TYPE_BASE_APPLICATION) {
+                /* a dialog or popup: where it went and what is in it, now and once its opening animation is over (a sheet that never slid in) */
+                android.util.Log.d("ViewDump", "window " + mView.getClass().getName() + " type=" + mLp.type + " at " + mX + "," + mY + " " + mW + "x" + mH + " lp=" + mLp.width + "x" + mLp.height + " gravity=0x" + Integer.toHexString(mLp.gravity) + " flags=0x" + Integer.toHexString(mLp.flags));
+                dump(mView, 0);
+                mainHandler().postDelayed(() -> { if (!mRemoved) { android.util.Log.d("ViewDump", "---- the same window 1.5 s later"); dump(mView, 0); } }, 1500);
+            }
             tellSystemUi();
             if (mHasFocus) { mView.dispatchWindowFocusChanged(true); mObserver.huskWindowFocus(true); }
             if (mView.findFocus() == null && mView instanceof ViewGroup) { /* the first focusable view takes focus when it asks; nothing forced */ }
