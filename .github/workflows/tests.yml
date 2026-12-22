@@ -48,8 +48,9 @@ jobs:
         run: cc -O1 -Wall -Isrc/translation-layer -o "$RUNNER_TEMP/prefs-test" tools/prefs-test.c src/translation-layer/husk-tl-prefs.c -lm && "$RUNNER_TEMP/prefs-test"
 
   translation-layer-mac:
-    # an Intel Mac: GitHub has had too few arm64 ones for jobs to start
-    runs-on: macos-15-intel
+    # arm64: the native runtime is arm64 code (an Intel Mac cannot build it). GitHub sometimes has too few of these for the job
+    # to start, and then it is cancelled, not failed.
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
