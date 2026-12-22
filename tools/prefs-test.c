@@ -42,8 +42,11 @@ int main(void)
     CHECK(!tl_prefs_contains(p, "gone"), "putting NULL should remove");
 
     printf("5. the file round trip, including awkward values\n");
-    char path[] = "/Volumes/GTAV/husk2/tmp/husk-prefs-test-XXXXXX";
-    int fd = mkstemp(path); close(fd);
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/husk-prefs-test-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
+    int fd = mkstemp(path);
+    if (fd < 0) { perror("mkstemp"); return 1; }
+    close(fd);
     tl_prefs_clear(p);
     tl_prefs_attach(p, path);
     tl_prefs_put_int(p, "i", -2147483647);
