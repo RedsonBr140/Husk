@@ -332,7 +332,7 @@ struct IncomingChooser: View {
 
             if choosingPrefix {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Prefix").font(.headline)
+                    Text("Root Prefix").font(.headline)
                     Text("The phone storage it sees, shared with the other apps in the same prefix. Each is a folder in Files.")
                         .font(.subheadline).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

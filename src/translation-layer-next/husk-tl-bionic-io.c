@@ -34,6 +34,7 @@ bool tl_ld_covers(const void *addr, size_t bytes);
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
 #include <ifaddrs.h>
@@ -154,12 +155,18 @@ int tl_synth_open(const char *path)
     return s ? synth_file(s) : -1;
 }
 
+/* g_shared_storage: the app's root prefix, its phone's storage (/sdcard); the mounts: other prefixes, each a folder by its name at
+ * the top of it (Husk's StoragePrefixes.swift) */
 static char g_shared_storage[1024], g_shared_canon[1024];
+#define TL_MAX_MOUNTS 16
+static struct { char name[256], dir[1024], canon[1024]; } g_mounts[TL_MAX_MOUNTS];
+static int g_nmounts;
 static bool g_own_is_shared;   /* the app's own storage, by its real path, is Shared Storage (a Java app's, once adopted) */
 void tl_set_shared_storage(const char *dir)
 {
     snprintf(g_shared_storage, sizeof(g_shared_storage), "%s", dir ? dir : "");
     g_shared_canon[0] = 0;
+    g_nmounts = 0;
     if (!g_shared_storage[0]) return;
     /* An Android folder at its top, as a phone's storage has (what is in its data and obb is each app's own) */
     char p[1100];
@@ -167,6 +174,36 @@ void tl_set_shared_storage(const char *dir)
     snprintf(p, sizeof(p), "%s/Android/data", g_shared_storage); mkdir(p, 0755);
     snprintf(p, sizeof(p), "%s/Android/obb", g_shared_storage); mkdir(p, 0755);
     if (!realpath(g_shared_storage, g_shared_canon)) g_shared_canon[0] = 0;
+}
+
+/* A prefix mounted at /sdcard/<name>: what is under that is the prefix's folder. The root prefix gets an empty folder by that
+ * name, as a mount point has, so the app finds it when it lists its storage. */
+void tl_add_storage_mount(const char *name, const char *dir)
+{
+    if (!g_shared_storage[0] || !name || !name[0] || strchr(name, '/') || !dir || !dir[0] || g_nmounts >= TL_MAX_MOUNTS) return;
+    if (!strcasecmp(name, "Android")) return;
+    mkdir(dir, 0755);
+    int i = g_nmounts++;
+    snprintf(g_mounts[i].name, sizeof(g_mounts[i].name), "%s", name);
+    snprintf(g_mounts[i].dir, sizeof(g_mounts[i].dir), "%s", dir);
+    if (!realpath(dir, g_mounts[i].canon)) g_mounts[i].canon[0] = 0;
+    char p[1400];
+    snprintf(p, sizeof(p), "%s/%s", g_shared_storage, name);
+    mkdir(p, 0755);
+    tl_log_line("storage: the prefix %s mounted at /sdcard/%s", dir, name);
+}
+
+/* What is under /sdcard (rest: after it) in a mounted prefix, into buf; false when rest is not in one. */
+static bool mount_resolve(const char *rest, char *buf, size_t n)
+{
+    if (rest[0] != '/') return false;
+    for (int i = 0; i < g_nmounts; i++) {
+        size_t l = strlen(g_mounts[i].name);
+        if (strncmp(rest + 1, g_mounts[i].name, l) || (rest[1 + l] && rest[1 + l] != '/')) continue;
+        snprintf(buf, n, "%s%s", g_mounts[i].dir, rest + 1 + l);
+        return true;
+    }
+    return false;
 }
 
 /* Puts what an app kept in its own copy of shared storage (<data>/sdcard) into Shared Storage, where it now is, once: everything
@@ -185,24 +222,34 @@ void tl_shared_storage_adopt(const char *own)
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || !strcmp(e->d_name, "Android")) continue;
         snprintf(from, sizeof(from), "%s/%s", own, e->d_name);
         ssize_t n = readlink(from, t, sizeof(t) - 1);
-        if (n > 0) { t[n] = 0; if (strstr(t, "/Documents/Shared Storage/")) { unlink(from); continue; } }
+        if (n > 0) { t[n] = 0; if (strstr(t, "/Documents/Shared Storage/") || strstr(t, "/Documents/Prefixes/")) { unlink(from); continue; } }
         struct stat st;
         snprintf(to, sizeof(to), "%s/%s", g_shared_storage, e->d_name);
         for (int i = 2; lstat(to, &st) == 0 && i < 100; i++) snprintf(to, sizeof(to), "%s/%s (%d)", g_shared_storage, e->d_name, i);
         if (rename(from, to) == 0) moved++;
-        else tl_log_line("storage: could not move %s into Shared Storage: %s", e->d_name, strerror(errno));
+        else tl_log_line("storage: could not move %s into the app's prefix: %s", e->d_name, strerror(errno));
     }
     closedir(d);
-    if (moved) tl_log_line("storage: moved %d things from the app's own storage into Shared Storage", moved);
+    if (moved) tl_log_line("storage: moved %d things from the app's own storage into its prefix", moved);
 }
 
 /* A path in Shared Storage the app reached by its own storage's name, given back by that name (realpath, getcwd): an app that
  * checks where its storage really is (getCanonicalPath) finds it where it was told it is. */
 static void own_name_for_shared(char *s, size_t n)
 {
+    if (!g_own_is_shared || !s) return;
+    char dd[1024], out[2400];
+    /* in a mounted prefix: under the folder it is mounted at */
+    for (int i = 0; i < g_nmounts; i++) {
+        size_t ml = strlen(g_mounts[i].canon);
+        if (!ml || strncmp(s, g_mounts[i].canon, ml) || (s[ml] && s[ml] != '/')) continue;
+        if (!realpath(tl_data_dir(), dd)) return;
+        snprintf(out, sizeof(out), "%s/sdcard/%s%s", dd, g_mounts[i].name, s + ml);
+        if (strlen(out) < n) memcpy(s, out, strlen(out) + 1);
+        return;
+    }
     size_t cl = strlen(g_shared_canon);
-    if (!g_own_is_shared || !cl || !s || strncmp(s, g_shared_canon, cl) || (s[cl] && s[cl] != '/')) return;
-    char dd[1024], out[2200];
+    if (!cl || strncmp(s, g_shared_canon, cl) || (s[cl] && s[cl] != '/')) return;
     if (!realpath(tl_data_dir(), dd)) return;
     snprintf(out, sizeof(out), "%s/sdcard%s", dd, s + cl);
     if (strlen(out) < n) memcpy(s, out, strlen(out) + 1);
@@ -344,9 +391,11 @@ const char *tl_path_resolve(const char *path, char *buf, size_t n)
         snprintf(buf, n, "%s%s", tl_data_dir(), rest ? rest : "");
         return buf;
     }
-    /* The same storage named by its real path, as Java apps are given it: it is Shared Storage, both ways (what the app makes
-     * there shows in Files, and what is put there from Files the app sees), except the app's own Android/data and Android/obb */
+    /* The same storage named by its real path, as Java apps are given it: it is the root prefix, both ways (what the app makes
+     * there shows in Files, and what is put there from Files the app sees), with the mounted prefixes at its top, except the app's
+     * own Android/data and Android/obb */
     const char *own_rest = g_shared_storage[0] && g_own_is_shared ? own_sdcard_rest(path) : NULL;
+    if (own_rest && mount_resolve(own_rest, buf, n)) return buf;
     if (own_rest && strncmp(own_rest, "/Android/data", 13) && strncmp(own_rest, "/Android/obb", 12)) {
         snprintf(buf, n, "%s%s", g_shared_storage, own_rest);
         return buf;
@@ -356,6 +405,7 @@ const char *tl_path_resolve(const char *path, char *buf, size_t n)
         /* Shared storage (anything but an app's own Android/data and Android/obb) is one folder for every game when the app gave one,
          * which the player can fill from Files: a game whose data lives in a folder of its own on /sdcard finds it there. What a game
          * already keeps in its private copy stays found. */
+        if (g_shared_storage[0] && mount_resolve(rest, buf, n)) return buf;
         if (g_shared_storage[0] && strncmp(rest, "/Android/data", 13) && strncmp(rest, "/Android/obb", 12)) {
             char own[1024]; struct stat st;
             snprintf(own, sizeof(own), "%s/sdcard%s", tl_data_dir(), rest);

@@ -11,7 +11,7 @@ import ActivityKit
 ///
 /// Every file is written into a `.part` beside where it goes and continued with a Range request from what is already on disk, so
 /// nothing is fetched twice -- after a crash, an update, a server restart or a dropped connection. A file already in place at its
-/// full size is not fetched at all. A finished APK is added to the library; anything else goes into Shared Storage at the path it had
+/// full size is not fetched at all. A finished APK is added to the library; anything else goes into the Default prefix at the path it had
 /// in the served folder, which is where games that keep their data on /sdcard look for it.
 ///
 /// Two ways to move the bytes:
@@ -25,7 +25,7 @@ final class Downloads: ObservableObject {
     static let shared = Downloads()
 
     struct File: Codable, Hashable {
-        var path: String            // where it goes, relative to Shared Storage (a folder) or its file name (a single file)
+        var path: String            // where it goes, relative to the Default prefix (a folder) or its file name (a single file)
         var url: String
         var size: Int64             // 0 when not known
         var received: Int64 = 0
@@ -452,7 +452,7 @@ final class Downloads: ObservableObject {
     private static func loadJobs() -> [Job] { (try? JSONDecoder().decode([Job].self, from: Data(contentsOf: jobsFile))) ?? [] }
     private func save() { try? JSONEncoder().encode(jobs).write(to: Self.jobsFile, options: .atomic) }
 
-    /// Where a finished file goes. A folder's files keep their paths under Shared Storage; a single file goes to its top; an APK waits
+    /// Where a finished file goes. A folder's files keep their paths under the Default prefix; a single file goes to its top; an APK waits
     /// in Husk's own space until the library takes it.
     nonisolated static func destination(_ kind: Job.Kind, _ path: String) -> URL? {
         let parts = path.split(separator: "/").map(String.init)

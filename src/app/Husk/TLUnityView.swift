@@ -284,13 +284,15 @@ final class TLUnityUIView: UIView, UIKeyInput {
         // them (a Google Play install keeps a Unity game's libraries in one split and its data in an asset pack).
         JITLess.prepareLaunch()
         for extra in extraApks.prefix(15) { husk_native_add_package(extra) }
-        // Android's shared storage, one folder for every game: a game that keeps its data in a folder of its own on /sdcard finds it
-        // in Husk's "Shared Storage", which can be filled from Files or Finder.
-        // Its prefix's (StoragePrefixes): Shared Storage unless it was put in another.
-        let prefixURL = StoragePrefixes.url(of: ((dataDir as NSString).deletingLastPathComponent as NSString).lastPathComponent)
-        try? FileManager.default.createDirectory(at: prefixURL, withIntermediateDirectories: true)
-        HuskLog.log("tl", "storage: \(prefixURL.lastPathComponent)")
+        // The phone's storage (/sdcard) is the app's root prefix (StoragePrefixes), a folder in Files, and each prefix mounted in it
+        // is a folder at its top: a game that keeps its data in a folder of its own there finds it, put in from Files or Finder.
+        let appID = ((dataDir as NSString).deletingLastPathComponent as NSString).lastPathComponent
+        let prefixURL = StoragePrefixes.url(of: appID)
+        let mounts = StoragePrefixes.mounts(of: appID)
+        HuskLog.log("tl", "storage: the prefix \(prefixURL.lastPathComponent)"
+            + (mounts.isEmpty ? "" : ", with \(mounts.map(\.name).joined(separator: ", ")) mounted"))
         husk_native_set_shared_storage(prefixURL.path)
+        for m in mounts { husk_native_add_storage_mount(m.name, m.url.path) }
         // The CA certificates and system fonts Android keeps under /system, as the app carries them.
         if let sys = Bundle.main.resourcePath.map({ $0 + "/android-system" }), FileManager.default.fileExists(atPath: sys) {
             husk_native_set_system_files(sys + "/cacerts", sys)

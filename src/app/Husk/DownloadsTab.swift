@@ -104,7 +104,7 @@ private struct DownloadRow: View {
     private var fraction: Double { job.total > 0 ? min(1, Double(job.received) / Double(job.total)) : 0 }
 
     private var status: String {
-        if job.complete { return job.kind == .apk ? "Added to the library" : job.kind == .folder ? "In Shared Storage" : "In Shared Storage" }
+        if job.complete { return job.kind == .apk ? "Added to the library" : "In the Default prefix" }
         if job.paused { return "Paused · \(Downloads.bytes(job.received)) of \(Downloads.bytes(job.total))" }
         if let err = job.files.first(where: { $0.error != nil })?.error { return "Stopped: \(err)" }
         var s = "\(Downloads.bytes(job.received)) of \(Downloads.bytes(job.total))"
@@ -166,12 +166,12 @@ private struct AddDownloadSheet: View {
                     if let problem = downloads.problem { Text(problem).foregroundStyle(.orange) }
                 }
                 Section {
-                    Text("An APK is added to your library when it finishes. Anything else goes into the Shared Storage folder, which games see as their phone storage.")
+                    Text("An APK is added to your library when it finishes. Anything else goes into the Default prefix (Prefixes › Default in Files), the phone storage of every app not given another.")
                     Text("To send a whole folder from a computer on the same Wi‑Fi, run this on it and enter the address it shows:")
                     Text("python3 serve-folder.py <folder>")
                         .font(.system(.footnote, design: .monospaced))
                         .textSelection(.enabled)
-                    Text("serve-folder.py is in Husk's repository, under tools. The folder's contents land at the top of Shared Storage, so serve the folder that holds what a game expects there.")
+                    Text("serve-folder.py is in Husk's repository, under tools. The folder's contents land at the top of the Default prefix, so serve the folder that holds what a game expects there.")
                 } header: {
                     Text("How it works")
                 }

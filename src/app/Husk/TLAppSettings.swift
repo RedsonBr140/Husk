@@ -95,8 +95,10 @@ struct TLAppSettings: Codable, Equatable {
     var geode = false
     /// Java apps that draw in their own window (Ren'Py games): each frame is shown before the next is drawn.
     var frameSync = false
-    /// The storage prefix the app is in (StoragePrefixes): what it sees as its phone's storage. None is the first, Shared Storage.
+    /// The app's root prefix (StoragePrefixes): what it sees as its phone's storage. None is Default.
     var prefix: String? = nil
+    /// The other prefixes mounted in its storage: each a folder by its name at the top.
+    var mounts: [String] = []
 
     init() {}
 
@@ -116,6 +118,7 @@ struct TLAppSettings: Codable, Equatable {
         frameSync = try c.decodeIfPresent(Bool.self, forKey: .frameSync) ?? false
         window = try c.decodeIfPresent(WindowMode.self, forKey: .window) ?? .auto
         prefix = try c.decodeIfPresent(String.self, forKey: .prefix)
+        mounts = try c.decodeIfPresent([String].self, forKey: .mounts) ?? []
     }
 
     private static func url(_ id: String) -> URL {
@@ -272,16 +275,20 @@ struct TLAppSettingsView: View {
                         settings.prefix = name == StoragePrefixes.defaultName ? nil : name
                     }
                 } label: {
-                    LabeledContent("Prefix", value: settings.prefix ?? StoragePrefixes.defaultName)
+                    LabeledContent("Root Prefix", value: settings.prefix ?? StoragePrefixes.defaultName)
                 }
-                .disabled(inUse)
+                NavigationLink {
+                    PrefixMountsPage(root: settings.prefix ?? StoragePrefixes.defaultName, mounts: $settings.mounts)
+                } label: {
+                    LabeledContent("Mounted", value: mountedSummary)
+                }
             } header: {
                 Text("Storage")
             } footer: {
-                Text(inUse ? "The game is loaded in this session. Close Husk completely and open it again to change its prefix."
-                           : "What \(app.label) sees as its phone's storage, and shares with the other apps in the same prefix. Each "
-                   + "prefix is a folder in Files (Husk's folder: Shared Storage, or the one in Prefixes), and what is changed on "
-                   + "either side shows on the other. What the app keeps for itself (its Android/data) is not in it.")
+                Text("The root prefix is \(app.label)'s phone storage, shared with every app that has the same root. Each mounted "
+                   + "prefix is a folder by its name at the top of it. Prefixes are folders in Files (Husk's folder, Prefixes), and "
+                   + "what is changed on either side shows on the other. What the app keeps for itself (its Android/data) is in "
+                   + "none of them. Applies the next time the app starts.")
             }
 
             Section {
@@ -328,6 +335,12 @@ struct TLAppSettingsView: View {
         } message: {
             Text("Saves, settings and caches the game made here are deleted.")
         }
+    }
+
+    private var mountedSummary: String {
+        let root = settings.prefix ?? StoragePrefixes.defaultName
+        let on = settings.mounts.filter { $0 != root }
+        return on.isEmpty ? "None" : on.joined(separator: ", ")
     }
 
     @ViewBuilder

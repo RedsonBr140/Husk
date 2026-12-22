@@ -595,6 +595,8 @@ void husk_native_set_system_files(const char *cacerts_dir, const char *fonts_roo
 void husk_ue4_set_vulkan(const char *dylib) { snprintf(A.vulkan, sizeof(A.vulkan), "%s", dylib ? dylib : ""); }
 void tl_set_shared_storage(const char *dir);
 void husk_native_set_shared_storage(const char *dir) { tl_set_shared_storage(dir); }
+void tl_add_storage_mount(const char *name, const char *dir);
+void husk_native_add_storage_mount(const char *name, const char *dir) { tl_add_storage_mount(name, dir); }
 
 void husk_native_add_package(const char *apk)
 {
