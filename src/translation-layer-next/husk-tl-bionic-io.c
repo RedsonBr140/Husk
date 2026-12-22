@@ -193,6 +193,34 @@ void tl_add_storage_mount(const char *name, const char *dir)
     tl_log_line("storage: the prefix %s mounted at /sdcard/%s", dir, name);
 }
 
+/* The app's folder by its Android name, /data/user/0/<package>, where Husk writes it for the app (python-for-android's launcher
+ * variables): a game that builds a folder's name from its own folder's (a Ren'Py game looks for Documents/<maker>/<package>)
+ * finds the one it would on a phone. /data/user/0/app until the package is known, and for one too long for p4a's 128 characters. */
+static char g_android_root[300] = "/data/user/0/app";
+void tl_set_android_package(const char *pkg)
+{
+    if (pkg && pkg[0] && strlen(pkg) <= 60 && !strchr(pkg, '/')) snprintf(g_android_root, sizeof(g_android_root), "/data/user/0/%s", pkg);
+}
+const char *tl_android_app_root(void) { return g_android_root; }
+
+/* "." and ".." taken out of a path by its text, in place: Android/data/<package>/files/../../../../Documents is Documents. */
+static void lexical_normalize(char *s)
+{
+    char out[1100]; size_t o = 0;
+    const char *p = s;
+    while (*p) {
+        while (*p == '/') p++;
+        if (!*p) break;
+        const char *e = strchr(p, '/'); size_t l = e ? (size_t)(e - p) : strlen(p);
+        if (l == 1 && p[0] == '.') { }
+        else if (l == 2 && p[0] == '.' && p[1] == '.') { while (o > 0 && out[o - 1] != '/') o--; if (o > 0) o--; }
+        else if (o + 1 + l < sizeof(out)) { out[o++] = '/'; memcpy(out + o, p, l); o += l; }
+        p += l;
+    }
+    out[o] = 0;
+    memcpy(s, out, o + 1);
+}
+
 /* What is under /sdcard (rest: after it) in a mounted prefix, into buf; false when rest is not in one. */
 static bool mount_resolve(const char *rest, char *buf, size_t n)
 {
@@ -283,6 +311,21 @@ static const char *own_sdcard_rest(const char *p)
     return p + dl + 7;
 }
 
+/* A path in the app's own storage by its real name (<data>/sdcard/...), in its prefix when the app's storage is one (a Java app's):
+ * into buf, mounted prefixes first, and the root prefix for all but the app's own Android/data and Android/obb. NULL: not such. */
+static const char *own_storage(const char *path, char *buf, size_t n)
+{
+    const char *own_rest = g_shared_storage[0] && g_own_is_shared ? own_sdcard_rest(path) : NULL;
+    if (!own_rest) return NULL;
+    char rest[1100];
+    snprintf(rest, sizeof(rest), "%s", own_rest);
+    lexical_normalize(rest);
+    if (mount_resolve(rest, buf, n)) return buf;
+    if (!strncmp(rest, "/Android/data", 13) || !strncmp(rest, "/Android/obb", 12)) return NULL;
+    snprintf(buf, n, "%s%s", g_shared_storage, rest);
+    return buf;
+}
+
 const char *tl_path_resolve(const char *path, char *buf, size_t n)
 {
     if (!path) return path;
@@ -370,6 +413,11 @@ const char *tl_path_resolve(const char *path, char *buf, size_t n)
             if (strncmp(path, roots[i], l) || !path[l] || path[l] == '/') continue;
             const char *rest = strchr(path + l, '/');
             snprintf(buf, n, "%s%s", tl_data_dir(), rest ? rest : "");
+            /* its storage (sdcard) by this name is its prefix too, as by its real one (a Ren'Py game finds Documents that way) */
+            char tmp[1100];
+            snprintf(tmp, sizeof(tmp), "%s", buf);
+            const char *own = own_storage(tmp, buf, n);
+            if (!own) snprintf(buf, n, "%s", tmp);
             return buf;
         }
     }
@@ -394,14 +442,12 @@ const char *tl_path_resolve(const char *path, char *buf, size_t n)
     /* The same storage named by its real path, as Java apps are given it: it is the root prefix, both ways (what the app makes
      * there shows in Files, and what is put there from Files the app sees), with the mounted prefixes at its top, except the app's
      * own Android/data and Android/obb */
-    const char *own_rest = g_shared_storage[0] && g_own_is_shared ? own_sdcard_rest(path) : NULL;
-    if (own_rest && mount_resolve(own_rest, buf, n)) return buf;
-    if (own_rest && strncmp(own_rest, "/Android/data", 13) && strncmp(own_rest, "/Android/obb", 12)) {
-        snprintf(buf, n, "%s%s", g_shared_storage, own_rest);
-        return buf;
-    }
+    { const char *own = own_storage(path, buf, n); if (own) return own; }
     if (!strncmp(path, "/sdcard", 7) || !strncmp(path, "/storage/emulated/0", 19)) {
-        const char *rest = !strncmp(path, "/sdcard", 7) ? path + 7 : path + 19;
+        char restbuf[1100];
+        snprintf(restbuf, sizeof(restbuf), "%s", !strncmp(path, "/sdcard", 7) ? path + 7 : path + 19);
+        lexical_normalize(restbuf);
+        const char *rest = restbuf;
         /* Shared storage (anything but an app's own Android/data and Android/obb) is one folder for every game when the app gave one,
          * which the player can fill from Files: a game whose data lives in a folder of its own on /sdcard finds it there. What a game
          * already keeps in its private copy stays found. */

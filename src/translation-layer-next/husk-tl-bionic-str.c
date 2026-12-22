@@ -706,10 +706,12 @@ static int b_setenv(const char *k, const char *v, int overwrite)
         const char *dd = tl_data_dir();
         size_t dl = dd ? strlen(dd) : 0;
         if (dl > 1 && strstr(v, dd)) {
-            static const char vroot[] = "/data/user/0/app";
-            size_t cap = strlen(v) * 2 + 64; char *out = malloc(cap), *o = out;
+            const char *tl_android_app_root(void);
+            const char *vroot = tl_android_app_root();
+            size_t vl = strlen(vroot);
+            size_t cap = strlen(v) * (vl + 2) + 64; char *out = malloc(cap), *o = out;
             for (const char *p = v; *p; ) {
-                if (!strncmp(p, dd, dl)) { memcpy(o, vroot, sizeof(vroot) - 1); o += sizeof(vroot) - 1; p += dl; }
+                if (!strncmp(p, dd, dl)) { memcpy(o, vroot, vl); o += vl; p += dl; }
                 else *o++ = *p++;
             }
             *o = 0;

@@ -141,7 +141,10 @@ bool tl_python_prepare(const char *apk, const char *data_dir)
     if (access(entry, F_OK) != 0) snprintf(entry, sizeof(entry), "%s/main.py", app);
     /* what the launcher and Python are told is the folder's Android name (the path resolver maps it back): p4a's start.c refuses
        a script path over 128 characters, and the real folder on a phone is longer than that by itself */
-    const char *vfiles = "/data/user/0/app/files", *vapp = "/data/user/0/app/files/app";
+    const char *tl_android_app_root(void);
+    char vfiles[400], vapp[420];
+    snprintf(vfiles, sizeof(vfiles), "%s/files", tl_android_app_root());
+    snprintf(vapp, sizeof(vapp), "%s/files/app", tl_android_app_root());
     snprintf(entry, sizeof(entry), "%s/%s", vapp, strrchr(entry, '/') + 1);
     char path[2300];
     snprintf(path, sizeof(path), "%s:%s/lib", vapp, vapp);
