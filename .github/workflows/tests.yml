@@ -44,6 +44,8 @@ jobs:
         run: sh tests/translation-layer/run.sh
       - name: Binder and service manager
         run: sh tests/translation-layer/run_binder.sh
+      - name: SharedPreferences store
+        run: cc -O1 -Wall -Isrc/translation-layer -o "$RUNNER_TEMP/prefs-test" tools/prefs-test.c src/translation-layer/husk-tl-prefs.c -lm && "$RUNNER_TEMP/prefs-test"
 
   translation-layer-mac:
     runs-on: macos-latest
@@ -58,3 +60,5 @@ jobs:
         run: sh tests/translation-layer/run_storage_prefixes.sh
       - name: Directory listing, also inside an APK
         run: sh tests/translation-layer/run_readdir.sh
+      - name: Error messages, with the whole native runtime built for the Mac
+        run: bash tools/regress/build.sh tools/strerror-test.c "$RUNNER_TEMP/strerror-test" && "$RUNNER_TEMP/strerror-test"
