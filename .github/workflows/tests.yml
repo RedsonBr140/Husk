@@ -48,7 +48,8 @@ jobs:
         run: cc -O1 -Wall -Isrc/translation-layer -o "$RUNNER_TEMP/prefs-test" tools/prefs-test.c src/translation-layer/husk-tl-prefs.c -lm && "$RUNNER_TEMP/prefs-test"
 
   translation-layer-mac:
-    runs-on: macos-latest
+    # an Intel Mac: GitHub has had too few arm64 ones for jobs to start
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
